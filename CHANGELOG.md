@@ -8,7 +8,7 @@
 - Screening can compare two versions by record. The full-text stage checks the decision table against the evidence, checks output hashes when available and stops on an empty extraction.
 - Screening readers get only the rules needed for their task. Coding reviewers receive the same production rules without worked answers. Rebuild and check reader prompts before using revised templates.
 - The pipeline rechecks outputs after all stages and distinguishes a successful command from a verified result. The teaching example retains its frozen inputs. Its README explains the limits of the simulated answers.
-
+- [Zenodo archive for version 0.6.0](https://doi.org/10.5281/zenodo.25335862).
 - Updated the English and Chinese guides. The Chinese documentation uses 证据合成 for evidence synthesis.
 - Updated the software version in the synthetic example's file inventory. The source records, saved responses, expected results and numerical methods are unchanged.
 

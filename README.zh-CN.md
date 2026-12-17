@@ -169,7 +169,7 @@ flowchart TD
 
 如果你使用了 RAES、模板或 Skill，请引用实际使用的版本。如果你的研究建立在这套方法之上，也请引用它所源自的工作论文。GitHub 从 [CITATION.cff](CITATION.cff) 读取引用信息。上方 Zenodo 徽章链接到各版本共用的归档入口。
 
-> Zhu, Q. (2026). *RAES: Reproducible AI-assisted Evidence Synthesis* (Version 0.6.0) [Computer software]. GitHub. https://github.com/qijunzhu/raes/releases/tag/v0.6.0
+> Zhu, Q. (2026). *RAES: Reproducible AI-assisted Evidence Synthesis* (Version 0.6.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.25335862
 
 ```bibtex
 @software{zhu_raes_2026,
@@ -177,7 +177,8 @@ flowchart TD
   title   = {{RAES}: Reproducible {AI}-assisted Evidence Synthesis},
   year    = {2026},
   version = {0.6.0},
-  publisher = {GitHub},
+  publisher = {Zenodo},
+  doi     = {10.5281/zenodo.25335862},
   url     = {https://github.com/qijunzhu/raes/releases/tag/v0.6.0}
 }
 ```

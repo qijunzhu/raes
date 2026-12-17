@@ -167,7 +167,7 @@ I used AI coding and writing assistants while preparing the code and documentati
 
 If you use RAES, its templates or its skill, please cite the version you used. If you build on the method, please also cite the working paper it comes from. GitHub reads the reference from [CITATION.cff](CITATION.cff). The Zenodo badge links to the archive across versions.
 
-> Zhu, Q. (2026). *RAES: Reproducible AI-assisted Evidence Synthesis* (Version 0.6.0) [Computer software]. GitHub. https://github.com/qijunzhu/raes/releases/tag/v0.6.0
+> Zhu, Q. (2026). *RAES: Reproducible AI-assisted Evidence Synthesis* (Version 0.6.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.25335862
 
 ```bibtex
 @software{zhu_raes_2026,
@@ -175,7 +175,8 @@ If you use RAES, its templates or its skill, please cite the version you used. I
   title   = {{RAES}: Reproducible {AI}-assisted Evidence Synthesis},
   year    = {2026},
   version = {0.6.0},
-  publisher = {GitHub},
+  publisher = {Zenodo},
+  doi     = {10.5281/zenodo.25335862},
   url     = {https://github.com/qijunzhu/raes/releases/tag/v0.6.0}
 }
 ```

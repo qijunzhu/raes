@@ -8,6 +8,14 @@ authors:
     affiliation: "George Mason University"
 version: "0.6.0"
 date-released: "2026-12-17"
+doi: 10.5281/zenodo.25335862
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.22928356
+    description: "All versions of RAES"
+  - type: doi
+    value: 10.5281/zenodo.25335862
+    description: "Version 0.6.0"
 license: MIT
 repository-code: "https://github.com/qijunzhu/raes"
 url: "https://github.com/qijunzhu/raes/releases/tag/v0.6.0"
