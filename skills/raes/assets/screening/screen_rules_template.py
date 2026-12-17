@@ -9,7 +9,8 @@ eligibility file. Then run:
 
 The full-text phase screens the records that the title-and-abstract phase kept;
 it reads that list from the decisions file of the earlier run, with the run's
-summary.json next to it, and it checks that the earlier run covered exactly the
+summary.json and evidence.json next to it. It checks the recorded output
+hashes, reconciles evidence by ID and checks that the earlier run covered the
 records file it is given: every record_id, and the input hash that summary.json
 recorded. A missing row therefore cannot pass as an exclusion, and a records file
 with the same identifiers but changed content is refused. Records that the screening audit (S5) confirmed after a
@@ -19,7 +20,7 @@ the title-and-abstract decisions stay as they are. A record whose full text trul
 cannot be obtained is listed, one record_id per line, in a file passed with
 --not-retrieved: the program skips it and lists it in summary.json, so that it is
 reported as "not retrieved" in the PRISMA counts, not as an exclusion. Every other
-record needs its text file, or the program stops.
+record needs an extracted text containing letters or numbers. A failed extraction stops the run.
 
 records.csv needs the columns record_id, title and abstract. It is written in
 stage S2, from a reference manager's export or by the project's search/dedupe_records.py;
@@ -32,7 +33,8 @@ The program never calls a model. Every record receives a decision and a reason,
 and every criterion receives its own evidence, which the audit stage (S5) uses to
 find near misses. A record without an abstract is kept at the title-and-abstract
 phase with an empty criterion record, because nothing was assessed. Outputs go to
-a new directory and are never overwritten.
+a new directory and are never overwritten. On a revised run pass --compare-with <previous run directory>
+to list changed IDs and reasons on the same records file in changes.csv.
 """
 from __future__ import annotations
 
@@ -190,6 +192,10 @@ def screen_text(text: str, phase: str, title: str = "", row: dict | None = None)
     must be supported.
     """
     text = normalize(text)
+    if phase == "ft" and not any(c.isalnum() for c in text):
+        rid = (row or {}).get("record_id", "unknown")
+        raise ValueError(f"{rid}: empty full-text extraction or no letters or numbers. "
+                         "Check the source and extract it again before screening.")
     results = {}
     failed = []
     for cid, spec in criteria_for(phase).items():
@@ -217,32 +223,10 @@ def read_records(path: Path) -> list[dict]:
     return rows
 
 
-def read_ta_run(decisions_path: Path) -> tuple[set[str], set[str], str]:
-    """Read the decisions file of the title-and-abstract run and the summary.json next to it.
-
-    Returns the kept record IDs, every record ID the run decided, and the hash of the records file
-    that the run recorded. Without the summary file the origin of the decisions cannot be checked,
-    so its absence is an error.
-    """
-    with decisions_path.open(encoding="utf-8-sig", newline="") as handle:
-        rows = list(csv.DictReader(handle))
-    if not rows or not {"record_id", "phase", "decision"}.issubset(rows[0].keys()):
-        raise ValueError("--after-ta must point to the decisions.csv written by the ta phase")
-    if any(row["phase"] != "ta" for row in rows):
-        raise ValueError("--after-ta must point to a title-and-abstract run, not a full-text run")
-    ids = [row["record_id"] for row in rows]
-    if len(set(ids)) != len(ids):
-        raise ValueError("the ta decisions file lists a record twice")
-    unknown = sorted({row["decision"] for row in rows} - {"keep", "exclude"})
-    if unknown:
-        raise ValueError("the ta decisions file has a decision other than keep or exclude: " + ", ".join(unknown))
-    summary = decisions_path.parent / "summary.json"
-    if not summary.is_file():
-        raise ValueError("the ta run's summary.json is missing next to its decisions.csv; pass the decisions file from the run's own folder")
-    recorded = json.loads(summary.read_text(encoding="utf-8")).get("input_sha256")
-    if not isinstance(recorded, str) or not re.fullmatch(r"[0-9a-f]{64}", recorded):
-        raise ValueError("the ta run's summary.json records no input hash; it is not the summary the ta phase wrote")
-    return {row["record_id"] for row in rows if row["decision"] == "keep"}, set(ids), recorded
+def read_ta_run(decisions_path: Path, frame: set[str]) -> tuple[set[str], str]:
+    """Use the checked decisions from one complete title-and-abstract run."""
+    summary, decisions = read_previous(decisions_path, "ta", frame)
+    return {rid for rid, details in decisions.items() if details[0] == "keep"}, summary["input_sha256"]
 
 
 def require_texts(rows: list[dict], texts: Path) -> None:
@@ -269,7 +253,7 @@ def screen_records(rows: list[dict], phase: str, texts: Path | None) -> list[dic
         elif phase == "ta":
             entry.update(screen_text(row["title"] + " " + row["abstract"], "ta", row["title"], row))
         else:
-            text = (texts / f"{row['record_id']}.txt").read_text(encoding="utf-8")
+            text = (texts / f"{row['record_id']}.txt").read_text(encoding="utf-8-sig")
             entry.update(screen_text(text, "ft", row["title"], row))
         output.append(entry)
     return output
@@ -282,8 +266,120 @@ def require_fields(rows: list[dict], phase: str) -> None:
             raise ValueError(f"criterion {cid} checks the column {spec['field']}, which records.csv does not have")
 
 
+def decision_details(entry: dict) -> tuple[str, str, str, str]:
+    """Keep the specific reason even if a record still fails the same criterion."""
+    try:
+        reasons = {key: value["reason"] for key, value in entry["criteria"].items()}
+        return (entry["decision"], entry["reason"], ";".join(entry["failed"]),
+                json.dumps(reasons, ensure_ascii=False, sort_keys=True))
+    except (KeyError, TypeError, AttributeError) as exc:
+        raise ValueError("Incomplete screening evidence") from exc
+
+
+def read_previous(csv_file: Path, phase: str, frame: set[str] | None = None) -> tuple[dict, dict]:
+    """Verify both the S3 handoff and any previous run used for a comparison."""
+    summary_file = csv_file.parent / "summary.json"
+    evidence_file = csv_file.parent / "evidence.json"
+    if not summary_file.is_file():
+        raise ValueError("summary.json is missing next to the decisions file")
+    summary = json.loads(summary_file.read_text(encoding="utf-8"))
+    if not isinstance(summary, dict) or not re.fullmatch(r"[0-9a-f]{64}", str(summary.get("input_sha256"))):
+        raise ValueError("Missing or invalid input hash in the screening summary")
+    if summary.get("phase", phase) != phase:
+        raise ValueError("Wrong phase in the screening summary")
+    version = summary.get("rules_version")
+    if not version:
+        raise ValueError("Previous screening version is missing")
+    before = {}
+    counts = {}
+    with csv_file.open(encoding="utf-8-sig", newline="") as f:
+        reader = csv.DictReader(f)
+        columns = {"record_id", "phase", "decision", "reason", "failed_criteria", "rules_version"}
+        if not columns.issubset(reader.fieldnames or []):
+            raise ValueError("Incomplete previous decisions header")
+        for row in reader:
+            rid, decision = row["record_id"], row["decision"]
+            if row["phase"] != phase or row["rules_version"] != version:
+                raise ValueError("Previous screening phase or rules version does not match its run")
+            if not (rid or "").strip() or rid in before or decision not in {"keep", "exclude"} or not row["reason"]:
+                raise ValueError("Invalid or duplicate previous screening decision")
+            before[rid] = (decision, row["reason"], row["failed_criteria"])
+            counts[decision] = counts.get(decision, 0) + 1
+    if frame is not None and before.keys() != frame:
+        parts = []
+        if frame - before.keys():
+            parts.append("not in the ta decisions: " + ", ".join(sorted(frame - before.keys())[:10]))
+        if before.keys() - frame:
+            parts.append("not in the records file: " + ", ".join(sorted(before.keys() - frame)[:10]))
+        raise ValueError("the ta run does not cover this records file exactly; " + "; ".join(parts))
+    # Older outputs lack hashes. Always reconcile decisions with the evidence by ID.
+    if "output_sha256" in summary:
+        hashes = summary["output_sha256"]
+        for name, path in (("decisions.csv", csv_file), ("evidence.json", evidence_file)):
+            if not isinstance(hashes, dict) or hashes.get(name) != sha256_of(path):
+                raise ValueError(f"{name} does not match its recorded SHA-256")
+    if len(before) != summary.get("records") or counts != summary.get("decisions"):
+        raise ValueError("Previous decisions do not match the recorded counts")
+    evidence = json.loads(evidence_file.read_text(encoding="utf-8"))
+    if not isinstance(evidence, list) or len(evidence) != len(before):
+        raise ValueError("Previous evidence does not cover the decisions")
+    for entry in evidence:
+        if not isinstance(entry, dict) or entry.get("phase") != phase or entry.get("rules_version") != version:
+            raise ValueError("Previous evidence has the wrong phase or version")
+        rid = entry.get("record_id")
+        details = decision_details(entry)
+        if not isinstance(rid, str) or before.get(rid) != details[:3]:
+            raise ValueError("Previous decisions and evidence disagree or repeat an ID")
+        before[rid] = details
+    missing = summary.get("not_retrieved", [])
+    if not isinstance(missing, list) or any(not isinstance(i, str) or not i.strip() for i in missing):
+        raise ValueError("Invalid list of unavailable reports")
+    if phase == "ta" and missing:
+        raise ValueError("A title and abstract run cannot contain unavailable full texts")
+    for rid in missing:
+        if rid in before:
+            raise ValueError("Repeated or already decided ID in the previous not-retrieved list")
+        before[rid] = ("not_retrieved", "", "", "")
+    return summary, before
+
+
+def compare_run(previous: Path, phase: str, input_path: Path, results: list[dict],
+                unavailable: set[str]) -> tuple[list[list[str]], dict]:
+    """Compare rule versions on the same search snapshot, before creating any output."""
+    summary_file = previous / "summary.json"
+    csv_file = previous / "decisions.csv"
+    evidence_file = previous / "evidence.json"
+    summary, before = read_previous(csv_file, phase)
+    if summary["input_sha256"] != sha256_of(input_path):
+        raise ValueError("--compare-with needs the same records file")
+    version = summary["rules_version"]
+    after = {r["record_id"]: decision_details(r) for r in results}
+    after.update({rid: ("not_retrieved", "", "", "") for rid in unavailable})
+    ids = {r["record_id"] for r in read_records(input_path)}
+    if not set(before).issubset(ids) or (phase == "ta" and set(before) != ids):
+        raise ValueError("Previous IDs do not match the input frame")
+    changes = []
+    outside = ("outside_frame", "", "", "")
+    for rid in sorted(before.keys() | after.keys()):
+        old, new = before.get(rid, outside), after.get(rid, outside)
+        if old == new:
+            continue
+        if "not_retrieved" in (old[0], new[0]):
+            kind = "availability"
+        elif "outside_frame" in (old[0], new[0]):
+            kind = "frame"
+        elif old[0] == new[0]:
+            kind = "reason"
+        else:
+            kind = "entered" if new[0] == "keep" else "left"
+        changes.append([rid, phase, kind, version, RULES_VERSION, *old, *new])
+    return changes, {"previous_rules_version": version, "previous_decisions_sha256": sha256_of(csv_file),
+                     "previous_evidence_sha256": sha256_of(evidence_file),
+                     "previous_summary_sha256": sha256_of(summary_file), "changed_records": len(changes)}
+
+
 def write_outputs(results: list[dict], output: Path, input_path: Path, not_retrieved: list[str] | None = None,
-                  added: list[str] | None = None) -> None:
+                  added: list[str] | None = None, comparison: tuple[list[list[str]], dict] | None = None) -> None:
     if output.exists():
         raise ValueError("Output directory already exists; choose a new one")
     output.mkdir(parents=True)
@@ -300,6 +396,17 @@ def write_outputs(results: list[dict], output: Path, input_path: Path, not_retri
     summary = {"rules_version": RULES_VERSION, "input_file": input_path.name,
                "input_sha256": sha256_of(input_path), "records": len(results), "decisions": counts,
                "not_retrieved": not_retrieved or [], "added_after_ta_audit": added or []}
+    summary["phase"] = results[0]["phase"] if results else "ft"
+    summary["output_sha256"] = {name: sha256_of(output / name)
+                                for name in ("decisions.csv", "evidence.json")}
+    if comparison is not None:
+        changes, summary["comparison"] = comparison
+        with (output / "changes.csv").open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.writer(handle, lineterminator="\n")
+            writer.writerow(["record_id", "phase", "change", "old_version", "new_version",
+                             "old_decision", "old_reason", "old_failed_criteria", "old_criterion_reasons",
+                             "new_decision", "new_reason", "new_failed_criteria", "new_criterion_reasons"])
+            writer.writerows(changes)
     (output / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
 
 
@@ -316,6 +423,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--not-retrieved", type=Path,
                         help="file listing, one record_id per line, the records whose full text could not be obtained (full-text phase)")
     parser.add_argument("--expect-sha256", help="refuse to run unless the records file has this hash")
+    parser.add_argument("--compare-with", type=Path, help="previous output directory for this phase and records file")
     args = parser.parse_args(argv)
     not_retrieved: set[str] = set()
     added: set[str] = set()
@@ -332,15 +440,8 @@ def main(argv: list[str] | None = None) -> int:
         rows = read_records(args.records)
         require_fields(rows, args.phase)
         if args.phase == "ft":
-            kept, decided, recorded = read_ta_run(args.after_ta)
             all_ids = {row["record_id"] for row in rows}
-            if decided != all_ids:
-                parts = []
-                if all_ids - decided:
-                    parts.append("not in the ta decisions: " + ", ".join(sorted(all_ids - decided)[:10]))
-                if decided - all_ids:
-                    parts.append("not in the records file: " + ", ".join(sorted(decided - all_ids)[:10]))
-                raise ValueError("the ta run does not cover this records file exactly; " + "; ".join(parts))
+            kept, recorded = read_ta_run(args.after_ta, all_ids)
             if recorded != sha256_of(args.records):
                 raise ValueError("the ta run screened a different records file; its summary.json records another input hash")
             if args.after_ta_audit:
@@ -363,7 +464,10 @@ def main(argv: list[str] | None = None) -> int:
                 rows = [row for row in rows if row["record_id"] not in not_retrieved]
             require_texts(rows, args.texts)
         results = screen_records(rows, args.phase, args.texts)
-        write_outputs(results, args.output, args.records, sorted(not_retrieved), sorted(added))
+        comparison = None
+        if args.compare_with:
+            comparison = compare_run(args.compare_with, args.phase, args.records, results, not_retrieved)
+        write_outputs(results, args.output, args.records, sorted(not_retrieved), sorted(added), comparison)
     except (OSError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1

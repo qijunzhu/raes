@@ -69,6 +69,48 @@ class PipelineTemplateTests(unittest.TestCase):
     def run_pipeline(self, project: Path, *args: str) -> subprocess.CompletedProcess:
         return subprocess.run([sys.executable, "-B", "run_pipeline.py", *args], cwd=project, capture_output=True, text=True)
 
+    def test_later_stage_cannot_invalidate_an_earlier_result(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = make_project(Path(tmp))
+            write_config(project)
+            config = json.loads((project / "pipeline.json").read_text(encoding="utf-8"))
+            for i, (operation, expected) in enumerate([
+                ('write_text("17\\n")', 1), ('unlink()', 1), ('write_text("# later\\n6\\n")', 0)
+            ]):
+                script = "from pathlib import Path; import sys; Path(sys.argv[1])." + operation
+                later = {"name": "later", "command": ["python", "-c", script, "{out}/total/total.txt"],
+                         "outputs": {}}
+                write_config(project, stages=config["stages"] + [later])
+                self.assertEqual(self.run_pipeline(project, "--write-manifest").returncode, 0)
+                for j, options in enumerate([[], ["--copy"]]):
+                    run = self.run_pipeline(project, *options, "--output", str(Path(tmp) / f"run{i}_{j}"))
+                    self.assertEqual(run.returncode, expected, run.stdout + run.stderr)
+                    if expected:
+                        self.assertIn("final check: total", run.stdout)
+                        self.assertNotIn("every stage reproduced", run.stdout)
+
+    def test_checks_alone_are_not_evidence_of_reproduction(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = make_project(Path(tmp))
+            write_config(project, stages=[{"name": "only", "command": ["python", "-V"], "outputs": {}}])
+            self.assertEqual(self.run_pipeline(project, "--write-manifest").returncode, 0)
+            for i, opts in enumerate([[], ["--copy"]]):
+                result = self.run_pipeline(project, *opts, "--output", str(Path(tmp) / str(i)))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertNotIn("every stage reproduced", result.stdout)
+                self.assertIn("No formal outputs were compared", result.stdout)
+
+    def test_two_outputs_cannot_share_a_rerun_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = make_project(Path(tmp))
+            write_config(project, stages=[
+                {"name": "one", "command": ["python", "-V"], "outputs": {"formal1": "{out}/total.txt"}},
+                {"name": "two", "command": ["python", "-V"], "outputs": {"formal2": "{out}/./total.txt"}},
+            ])
+            result = self.run_pipeline(project, "--write-manifest")
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("Repeated rerun output path", result.stderr)
+
     def test_rerun_compares_with_the_manifest(self):
         with tempfile.TemporaryDirectory() as tmp:
             project = make_project(Path(tmp))

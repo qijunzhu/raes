@@ -177,6 +177,96 @@ class CommandTests(unittest.TestCase):
             self.assertEqual(self.call('tools/check_codebook.py',dest/'codebook/codebook.json').returncode,0)
             self.assertNotEqual(self.call('tools/check_codebook.py',dest/'codebook/codebook.json','--ready').returncode,0)
             self.assertNotEqual(self.call('tools/new_project.py',dest).returncode,0)
+    def test_rendered_screening_rules_hide_sampling_and_routing(self):
+        import hashlib
+        source = ROOT / "templates/validation/screening"
+        eligibility = ROOT / "examples/synthetic/inputs/eligibility.json"
+        audit = load_json(source / "codebook.json")
+        audit["canonical_eligibility"]["sha256"] = hashlib.sha256(eligibility.read_bytes()).hexdigest()
+        audit["target"] = "private: review of excluded records"
+        audit["order"] = "private: first stage"
+        for task in audit["modes"].values():
+            task.update(used_for="private: exclusions", reviewers="private: next reader")
+        audit["modes"]["abstract"].update(retain_rule="Public abstract rule", candidate_route="private: follow-up")
+        audit["modes"]["full_text"].update(human_adjudication="private: adjudication")
+        audit["reason_codes"] = {"C1": "Check population."}
+        audit["evidence_contract"].update(quote="short evidence", locator="neutral location", batch="private: group")
+        with tempfile.TemporaryDirectory() as tmp:
+            context = Path(tmp) / "context.json"
+            for mode in ("abstract", "full_text"):
+                ctx = {"TITLE": "Study", "RECORD_ID": "A7", "AUDIT_CODEBOOK_JSON": audit,
+                       "ABSTRACT_OR_NULL": "Study population", "decision": "private: excluded"}
+                template = source / f"prompt_{mode}.md"
+                out = Path(tmp) / (mode + ".md")
+                cmd = ["tools/render_prompt.py", "--eligibility", eligibility, "--context", context,
+                       "--template", template, "--output", out]
+                context.write_text(json.dumps(ctx), encoding="utf-8")
+                result = self.call(*cmd)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                rendered = out.read_text(encoding="utf-8")
+                self.assertIn(eligibility.read_text(encoding="utf-8"), rendered)
+                self.assertIn("Check population.", rendered)
+                self.assertIn("short evidence", rendered)
+                self.assertNotIn("private:", rendered)
+                self.assertEqual("Public abstract rule" in rendered, mode == "abstract")
+                self.assertEqual("not_established_rule" in rendered, mode == "full_text")
+                old_template = Path(tmp) / f"old_{mode}.md"
+                key = "{{" + mode.upper() + "_READER_RULES_JSON}}"
+                old_template.write_text(template.read_text(encoding="utf-8").replace(key, "{{AUDIT_CODEBOOK_JSON}}"),
+                                        encoding="utf-8")
+                old_output = Path(tmp) / f"old_output_{mode}.md"
+                self.assertEqual(self.call(*cmd[:-3], old_template, "--output", old_output).returncode, 0)
+                self.assertEqual(old_output.read_bytes(), out.read_bytes())
+            audit["canonical_eligibility"]["sha256"] = "0" * 64
+            context.write_text(json.dumps(ctx), encoding="utf-8")
+            bad = Path(tmp) / "bad.md"
+            self.assertNotEqual(self.call(*cmd[:-1], bad).returncode, 0)
+            self.assertFalse(bad.exists())
+
+    def test_coding_review_keeps_source_evidence_but_withholds_worked_answers(self):
+        inputs = ROOT / "examples/synthetic/inputs"
+        target = load_json(ROOT / "examples/synthetic/expected/results.json")["coded_original.json"][0]
+        source = (inputs / "papers/SYN001-journal.md").read_text(encoding="utf-8").splitlines()[10]
+        ctx = {"AUDIT_CODEBOOK_JSON": load_json(inputs / "validation_codebook.json"),
+               "SOURCES_JSON": [source], "TARGET_ROWS_JSON": [target], "COORDINATE_JSON": {"field": "sd"}}
+        with tempfile.TemporaryDirectory() as tmp:
+            context = Path(tmp) / "context.json"
+            context.write_text(json.dumps(ctx), encoding="utf-8")
+            cb = load_json(inputs / "codebook.json")
+            for name in ("prompt_audit.md", "prompt_adjudicator.md"):
+                out = Path(tmp) / name
+                r = self.call("tools/render_prompt.py", "--codebook", inputs / "codebook.json",
+                              "--template", ROOT / "templates/validation/coding" / name,
+                              "--context", context, "--output", out)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                text = out.read_text(encoding="utf-8")
+                self.assertIn(source, text)
+                self.assertNotIn("SE 1.58 is not SD 10.0", text)
+                self.assertNotIn("SYN003 reports means", text)
+                rules, _ = json.JSONDecoder().raw_decode(text.split("examples withheld:\n", 1)[1])
+                self.assertNotIn("worked_cases", rules)
+                for a, b in zip(cb["variables"], rules["variables"]):
+                    self.assertEqual(b, {k:v for k,v in a.items() if k not in ("example", "counterexample")})
+
+    def test_renderer_rejects_empty_design_items(self):
+        inputs = ROOT / "examples/synthetic/inputs"
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            shutil.copy2(inputs / "eligibility.json", work)
+            context = work / "context.json"
+            context.write_text("{}", encoding="utf-8")
+            for section, item in (("worked_cases", {}), ("outcome_map", None), ("source_precedence", None)):
+                cb = load_json(inputs / "codebook.json")
+                cb[section] = [item]
+                path = work / "codebook.json"
+                path.write_text(json.dumps(cb), encoding="utf-8")
+                r = self.call("tools/render_prompt.py", "--codebook", path,
+                              "--template", ROOT / "templates/prompts/coding_system.md",
+                              "--context", context, "--output", work / "prompt.md")
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn(section, r.stderr)
+                self.assertFalse((work / "prompt.md").exists())
+
     def test_prompt_uses_exact_criteria(self):
         with tempfile.TemporaryDirectory() as d:
             context=Path(d)/'ctx.json';context.write_text('{}');out=Path(d)/'rendered.md'

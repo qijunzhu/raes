@@ -6,6 +6,8 @@ Version: {{VERSION}} | Search snapshot: {{SNAPSHOT_ID}} | Screening rules versio
 
 Write this memo before the first request is sent. Every field below is a decision; the examples in brackets are one way to fill it, not the required one.
 
+Keep this memo, the audit design and the routing configuration with the coordinator. For each reader send only the corresponding decision rule, permitted answers, evidence requirements and neutral record inputs. Inspect the rendered text and attachments for accidental clues to the original decision.
+
 ## 1. Target
 
 What error the audit looks for: {{TARGET}} (for example: records excluded by the screening program that should have been kept).
@@ -37,7 +39,7 @@ Full-text audit: {{FT_STOPPING_RULE}} (for example: a round with no confirmed mi
 
 Title-and-abstract audit: {{TA_STOPPING_RULE}} (for example: a round in which no candidate passes the frozen full-text screen ends the audit; rounds in which candidates pass but all are excluded by the reviewers count toward a cumulative total; after a confirmed miss the audit continues).
 
-A round is complete only when every record in it has a valid answer. A missing or unreadable PDF, an exhausted retry or a paused budget leaves the round open, and an open round never counts as a round without a miss.
+For each audit, specify what is sampled, which unit counts as a new miss and how duplicates are linked. Record attempts to obtain each missing source and keep its eligibility undecided. Specify whether an exhausted search leaves the round open or whether the assessed cases can count with unavailable sources reported separately. A pending search, an unreviewed item in hand or an unresolved technical or budget interruption leaves the round open. An open round earns no stopping credit. Link later deliveries to the original round, document the review and preserve both the original and revised tallies.
 
 ## 6. Rule changes and confirmed misses
 

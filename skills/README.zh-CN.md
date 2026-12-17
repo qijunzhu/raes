@@ -4,13 +4,16 @@
 
 本文件夹包含一个覆盖整个工作流的 skill：[raes](raes/SKILL.md)。装进支持 Agent Skills 的宿主之后，它会引导研究者按照操作手册逐阶段推进：询问当前阶段所需的决定，用模板写文件，运行本地检查，并把每个调用 AI 的步骤按“计划、codebook、prompt、运行”的顺序准备好。它不调用模型 API，也不真正运行筛选或编码。
 
+[Audit Mode](raes/references/audit-mode.md) 用于核查已有综述。提供论文和手头的附件后，助手会说明哪些问题可以核查、哪些只能部分核查、还缺什么。可以任意组合，也可以一开始就说“只核查编码”或“只复算表 2”。项目自身的独立审阅仍按 S5、S9 执行。
+
 这个文件夹遵循 [Agent Skills 规范](https://agentskills.io/specification)：
 
 | 路径 | 内容 |
 |---|---|
 | `raes/SKILL.md` | 说明：怎么开始、每个阶段都适用的规则、阶段索引、检查项 |
-| `raes/references/` | 每个阶段一份文件：问什么、写什么、进入下一阶段前检查什么 |
+| `raes/references/` | 审计已有综述的说明及各阶段的操作指南 |
 | `raes/assets/` | 仓库 `templates/` 文件夹的副本，这样 skill 装好之后可以独立工作 |
+| `raes/scripts/audit.py` | 可选的本地工具，按已核实的材料列出可查范围，锁定结果后按编号对照 |
 | `raes/scripts/new_project.py` | 用模板新建一个草稿状态的项目文件夹 |
 | `raes/scripts/check_templates.py` | skill 更新之后用：显示已有项目里哪些模板过期了，并且只替换还没填过的副本 |
 | `raes/assets/search/dedupe_records.py` | 复制进每个新项目。不用文献管理软件时做 S2：对 PubMed、Web of Science 或 RIS 格式的导出文件去重，写出记录表、台账、拿不准的记录对和各项数量 |

@@ -44,9 +44,11 @@ python tools/check_codebook.py ../my-evidence-project/codebook/codebook.json --r
 
 筛选程序是一个骨架，思路和 Robleto and Shehadeh (2025) 一样：先改文件开头的词表，使每个条目与 `eligibility.json` 中的相应标准一一对应；接着拿已知应当纳入的论文测试；最后确定版本并冻结。运行 `python templates/screening/screen_rules_template.py --help` 可以查看两个阶段的用法。题目摘要审计确认的记录写进一份冻结清单，用 `--after-ta-audit` 进入全文阶段；全文阶段还会核对：此前的题目摘要运行是否恰好覆盖当前记录文件中的全部记录。
 
+[审计已有综述](../skills/raes/references/audit-mode.md)时，单独选取试跑样本。待核查综述的纳入决定保留到对照时再看。
+
 变量骨架用各组（arm）层面的效应量输入（均值、SD、N、事件数、总数）作为示例。请删去不适用的部分并注明原因。不要因为模板展示了这些结果指标就照搬添加。`columns` 按顺序列出所有变量；执行模型的列名清单则去掉所有由程序负责的字段。`Row_UID`、`g`、`SE_g` 以及置信区间始终由程序生成。
 
-`worked_cases` 包含三个具体示例：一个正例、一个缺失数据的例子和一个边界例子。检查器要求它们存在，但不评判内容。评判内容是试跑的事。
+按设计选取 `worked_cases`，例如正例、缺失数据和边界情况。示例与正式目标分开。`--ready` 对案例、结果对应表与来源顺序的列表只检查非空。正式生成提示词时，程序还会检查案例编号与说明、结果定义和来源顺序的字段。结合试跑判断其内容。使用配套注册表时将身份字段转换为稳定的文本编号。
 
 ## 确保各处的标准完全一致
 
@@ -60,7 +62,9 @@ python -c "import hashlib,pathlib; print(hashlib.sha256(pathlib.Path('../my-evid
 
 ## 生成 prompt
 
-生成器直接读取 codebook 和纳入标准文件的原文，并根据 codebook 中的字段归属生成执行模型的列名清单；这些内容代入模板的占位符，context 文件不能覆盖它们。运行前把生成好的 prompt 连同哈希一起冻结：这样可以检测之后对生成文件的修改；生成器本身无法阻止这类修改。context 文件只提供模板所要求的字段（例如 `PAPER_ID` 和 `SOURCES_JSON`）；system prompt 的 context 文件就是 `{}`。
+S8 生成器直接读取 codebook 和纳入标准文件的原文，并根据 codebook 中的字段归属生成执行模型的列名清单；这些内容代入模板的占位符，context 文件不能覆盖它们。运行前把生成好的 prompt 连同哈希一起冻结：这样可以检测之后对生成文件的修改；生成器本身无法阻止这类修改。context 文件只提供模板所要求的字段（例如 `PAPER_ID` 和 `SOURCES_JSON`）；system prompt 的 context 文件就是 `{}`。
+
+S5 使用 `--eligibility`，在本地输入中提供 `AUDIT_CODEBOOK_JSON`。程序只抽取[审阅者需要的规则](../skills/raes/references/s5-screening-audit.md)。S9 的两位读者使用[去掉示例答案的同一份编码规则](../skills/raes/references/s9-coding-audit.md)。发送前核对完整请求。
 
 ```sh
 python tools/render_prompt.py --codebook ../my-evidence-project/codebook/codebook.json --template templates/prompts/coding_system.md --context ../my-evidence-project/context.json --output ../my-evidence-project/coding_system_rendered.md

@@ -55,9 +55,17 @@ REVIEW_COLUMNS = ["pair_id", "rule", "record_id_a", "record_id_b", "similarity",
 # ---------------------------------------------------------------- normalization
 
 def norm_text(value: str) -> str:
-    value = unicodedata.normalize("NFKD", value or "")
-    value = "".join(c for c in value if not unicodedata.combining(c)).lower()
-    return re.sub(r"[^a-z0-9]+", " ", value).strip()
+    """Retain letters and numbers in every script, folding Latin accents as before."""
+    parts = []
+    latin = False
+    for c in unicodedata.normalize("NFKD", value or "").lower():
+        if unicodedata.category(c).startswith("M"):
+            if not latin and parts and parts[-1] != " ":
+                parts.append(c)
+            continue
+        latin = unicodedata.name(c, "").startswith("LATIN ")
+        parts.append(c if c.isalnum() else " ")
+    return unicodedata.normalize("NFC", " ".join("".join(parts).split()))
 
 
 def norm_doi(value: str) -> str:
@@ -77,7 +85,7 @@ def surname(author: str) -> str:
 def parse_pubmed(text: str) -> list[dict]:
     """PubMed (MEDLINE) format: a tag padded to four characters, '- ', the value; continuation lines start with six spaces."""
     records = []
-    for block in re.split(r"\n\s*\n", text):
+    for block_no, block in enumerate(re.split(r"\n\s*\n", text.strip()), 1):
         fields: dict[str, list[str]] = defaultdict(list)
         last = None
         for line in block.splitlines():
@@ -87,8 +95,10 @@ def parse_pubmed(text: str) -> list[dict]:
                 fields[last].append(match.group(2).strip())
             elif line.startswith("      ") and last:
                 fields[last][-1] += " " + line.strip()
-        if "PMID" not in fields:
+        if not block.strip():
             continue
+        if len(fields["PMID"]) != 1 or not fields["PMID"][0]:
+            raise ValueError(f"PubMed block {block_no}: expected one nonempty PMID")
         doi = next((v[:-5].strip() for v in fields.get("LID", []) + fields.get("AID", []) if v.endswith("[doi]")), "")
         year = re.search(r"\d{4}", " ".join(fields.get("DP", [])))
         authors = fields.get("FAU") or fields.get("AU") or [""]
@@ -105,7 +115,10 @@ def parse_pubmed(text: str) -> list[dict]:
 def parse_wos(text: str) -> list[dict]:
     """Web of Science plain text: a two-character tag and a space; continuation lines start with three spaces; ER ends a record."""
     records = []
-    for block in re.split(r"^ER\s*$", text, flags=re.M)[:-1]:
+    blocks = re.split(r"^ER[ \t\r]*$", text, flags=re.M)
+    if blocks[-1].strip() not in ("", "EF"):
+        raise ValueError(f"Web of Science block {len(blocks)}: missing ER terminator")
+    for block_no, block in enumerate(blocks[:-1], 1):
         fields: dict[str, list[str]] = defaultdict(list)
         last = None
         for line in block.splitlines():
@@ -115,8 +128,8 @@ def parse_wos(text: str) -> list[dict]:
             elif line.startswith("   ") and last:
                 fields[last].append(line.strip())
         accession = (fields.get("UT") or [""])[0]
-        if not accession:
-            continue
+        if not accession or len(fields["UT"]) != 1 or len(fields.get("PT", [])) > 1:
+            raise ValueError(f"Web of Science block {block_no}: expected one record and one nonempty UT")
         year = (fields.get("PY") or [""])[0]
         if not year:
             early = re.search(r"\d{4}", " ".join(fields.get("EA", [])))
@@ -142,7 +155,7 @@ def parse_ris(text: str, source: str) -> list[dict]:
     every M3 label; a label line may hold several labels separated by semicolons.
     """
     records, seen = [], defaultdict(int)
-    for block in re.split(r"^ER\s{2}-.*$", text, flags=re.M):
+    for block_no, block in enumerate(re.split(r"^ER[ \t]{2}-.*$", text, flags=re.M), 1):
         fields: dict[str, list[str]] = defaultdict(list)
         last = None
         for line in block.splitlines():
@@ -152,8 +165,10 @@ def parse_ris(text: str, source: str) -> list[dict]:
                 fields[last].append(match.group(2).strip())
             elif last and line.strip():
                 fields[last][-1] += " " + line.strip()
-        if "TY" not in fields:
+        if not block.strip():
             continue
+        if len(fields["TY"]) != 1 or not fields["TY"][0]:
+            raise ValueError(f"RIS block {block_no}: expected one nonempty TY")
         first = lambda *tags: next((fields[t][0] for t in tags if fields.get(t) and fields[t][0]), "")
         title = first("TI", "T1")
         year = re.search(r"\d{4}", first("PY", "Y1", "DA"))
@@ -177,7 +192,7 @@ def read_export(path: Path) -> list[dict]:
     text = path.read_bytes().decode("utf-8-sig")
     if re.search(r"^PMID- ", text, flags=re.M):
         return parse_pubmed(text)
-    if re.search(r"^UT ", text, flags=re.M) and re.search(r"^ER\s*$", text, flags=re.M):
+    if re.search(r"^(UT |PT |FN .*Web of Science)", text, flags=re.M) and not re.search(r"^TY  -", text, flags=re.M):
         return parse_wos(text)
     if re.search(r"^TY\s{2}-", text, flags=re.M):
         return parse_ris(text, re.sub(r"[^a-z0-9]+", "_", path.stem.lower()).strip("_") or "ris")
@@ -192,7 +207,12 @@ def collect(inputs: list[Path]) -> tuple[list[dict], list[dict]]:
         if digest in seen_files:
             raise ValueError(f"the same file was given twice: {seen_files[digest]} and {path.as_posix()}")
         seen_files[digest] = path.as_posix()
-        parsed = read_export(path)
+        try:
+            parsed = read_export(path)
+        except ValueError as exc:
+            raise ValueError(f"{path}: {exc}. Check the original export before deduplication.") from exc
+        if not parsed:
+            raise ValueError(f"{path}: no parseable records")
         for record in parsed:
             record["input_file"] = path.as_posix()
             base, rid, n = record["record_id"], record["record_id"], 1
@@ -293,25 +313,70 @@ def run(records: list[dict], rules: dict, decisions: list[dict]) -> dict:
         if key[0] != key[1] and key not in review:
             review[key] = {"rule": rule, "a": a, "b": b, "similarity": similarity}
 
-    # M1: same PubMed ID.
+    def ambiguous(blocks) -> set[str]:
+        """Find competing identifiers before an unlabelled record can join either side."""
+        # Blocks can overlap through a group already joined by a stronger rule.
+        links = defaultdict(set)
+        for members in blocks:
+            head = groups.find(members[0])
+            for rid in members[1:]:
+                other = groups.find(rid)
+                if head != other:
+                    links[head].add(other)
+                    links[other].add(head)
+        disputed = set()
+        while links:
+            todo, component = [next(iter(links))], set()
+            pmids, dois = set(), set()
+            while todo:
+                root = todo.pop()
+                if root in component:
+                    continue
+                component.add(root)
+                pmids.update(groups.pmids[root])
+                dois.update(groups.dois[root])
+                todo.extend(links.pop(root) - component)
+            if len(pmids) > 1 or len(dois) > 1:
+                disputed.update(component)
+        return disputed
+
+    # Primary record types take precedence over matching identifiers. Copies
+    # with the same primary type can still carry extra labels (e.g. RIS M3).
+    def primary_version(rid: str) -> bool:
+        if by_id[rid]["source"] in {"pubmed", "wos"}:
+            return rid in labelled
+        labels = by_id[rid]["doc_types"]
+        return bool(labels) and any(fnmatchcase(labels[0], p) for p in version_labels)
+
+    def strong_matches(blocks, rule: str) -> None:
+        disputed = ambiguous(blocks)
+        for members in blocks:
+            members.sort()
+            if groups.find(members[0]) in disputed or len({primary_version(x) for x in members}) > 1:
+                for i, a in enumerate(members):
+                    for b in members[i + 1:]:
+                        if groups.find(a) in disputed:
+                            flag(a, b, "R2")
+                        elif primary_version(a) != primary_version(b):
+                            flag(a, b, "R4")
+                        else:
+                            merge(a, b, rule)
+            else:
+                for other in members[1:]:
+                    merge(members[0], other, rule)
+
+    # M1: same PubMed ID, with conflicting DOIs sent to review.
     by_pmid = defaultdict(list)
     for r in records:
         if r["pmid"]:
             by_pmid[r["pmid"]].append(r["record_id"])
-    for members in by_pmid.values():
-        for other in members[1:]:
-            merge(members[0], other, "M1")
+    strong_matches(by_pmid.values(), "M1")
     # M2: same DOI, unless PubMed IDs conflict.
     by_doi = defaultdict(list)
     for r in records:
         if norm_doi(r["doi"]):
             by_doi[norm_doi(r["doi"])].append(r["record_id"])
-    for members in by_doi.values():
-        for other in members[1:]:
-            if groups.conflict(members[0], other, check_doi=False):
-                flag(members[0], other, "R2")
-            else:
-                merge(members[0], other, "M2")
+    strong_matches(by_doi.values(), "M2")
     # M3: same title and year, unless PubMed IDs or DOIs conflict; short titles go to review; a preprint and
     # its journal version go to review as well: exactly one of the two groups carries a report-version label,
     # the label of any copy already merged into a group counting for the group. Every pair of the block is
@@ -320,19 +385,26 @@ def run(records: list[dict], rules: dict, decisions: list[dict]) -> dict:
     for r in records:
         if r["ntitle"] and r["year"]:
             by_title_year[(r["ntitle"], r["year"])].append(r["record_id"])
+    candidates = defaultdict(list)
+    for key, members in by_title_year.items():
+        if len(key[0].split()) >= min_words:
+            for rid in members:
+                candidates[(key, groups.is_versioned(rid), primary_version(rid))].append(rid)
+    disputed = ambiguous(candidates.values())
     for (title, _), members in by_title_year.items():
+        members.sort()
         short = len(title.split()) < min_words
         for i, a in enumerate(members):
             for other in members[i + 1:]:
                 if groups.find(a) == groups.find(other):
                     continue
-                if short:
-                    if by_id[a]["nauthor"] == by_id[other]["nauthor"]:
-                        flag(a, other, "R2")
-                elif groups.conflict(a, other, check_doi=True):
+                if short or groups.conflict(a, other, check_doi=True):
                     flag(a, other, "R2")
-                elif groups.is_versioned(a) != groups.is_versioned(other):
+                elif (groups.is_versioned(a) != groups.is_versioned(other)
+                      or primary_version(a) != primary_version(other)):
                     flag(a, other, "R4")
+                elif groups.find(a) in disputed:
+                    flag(a, other, "R2")
                 else:
                     merge(a, other, "M3")
     # The researcher's decisions on earlier review pairs.

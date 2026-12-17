@@ -24,7 +24,7 @@ The command verifies `FROZEN_INPUTS.json`, switches off network access, rebuilds
 | SYN001 has a preprint and a journal version | The same adults contribute once |
 | SYN005 is a narrative review; SYN004 studies children | One exclusion at title and abstract, one at full text |
 | SYN006 uses "step cards" | A narrow keyword rule excludes it wrongly; two auditors disagree, a third supports inclusion, and a human adjudication with a cited line confirms the miss. The rule is then revised (version 2 adds the term), the full-text screen is rerun on every candidate, and the revised rule includes the paper; nothing is added to the included set by hand |
-| SYN001 reports SD 10.0 and SE 1.58 | The simulated coder writes the SE as the SD; the auditor and the blinded adjudicator independently arrive at 10.0 |
+| SYN001 reports SD 10.0 and SE 1.58 | The simulated coder writes the SE as the SD. Both saved review fixtures give 10.0. |
 | SYN002 has one malformed answer before a valid retry | A failed attempt is not an exclusion, a pass or a new observation |
 | SYN003 has no SDs | The study and both arm rows stay coded; the comparison is recorded as not computable |
 
@@ -55,6 +55,8 @@ The runner is written for these seven fictional reports. It is not a screening t
 ## Where the process is recorded
 
 `inputs/requests.jsonl` holds every request with its hash; `inputs/responses.jsonl` holds the raw text of every attempt, failures included. The auditor and the adjudicator receive the same audit codebook; the adjudicator receives the original target rows and the disputed field, not the proposed correction or its rationale. The full-text audit requests do not contain the screen's decision or reason.
+
+**Limits of this replay.** The original teaching inputs contain answer cues. The codebook uses the same SD and SE as SYN001, and SYN006 explicitly names C2. These saved replies test routing, corrections and numerical reproduction. They cannot establish how a blinded reader would judge these cases. For a fresh exercise use independent examples and the current [screening](../../skills/raes/references/s5-screening-audit.md) and [coding](../../skills/raes/references/s9-coding-audit.md) reader instructions. The frozen inputs remain as originally recorded.
 
 The outputs are the original coded rows, the reconciled rows, the corrections, the challenges the adjudicator rejected (none in this example), the computability record, the unresolved items, the report-to-study map, the two audit logs, the full-text rule versions with what each included and excluded, the attempt log, the flow counts, and the effect sizes as JSON and CSV. Matching a quotation to its line confirms where a value came from, not that it was read correctly; that is why the SE/SD error passes the evidence check and needs the audit.
 

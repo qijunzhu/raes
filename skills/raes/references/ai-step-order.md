@@ -19,7 +19,7 @@ Build the prompts from the codebook, never the other way round.
 
 ## 4. Operate
 
-- Pilot. Run a few items. Read the unresolved items, the warnings and the skipped conditions before reading the rows. When the model did something unintended, ask which rule allowed it.
-- Clarify and version. Clarifications are minimal and general: they say how an existing rule applies to a recurring pattern and do not decide individual items. Every clarification changes the version and records which items must be rerun.
+- Pilot. Agree on the pilot size and cases for the task. Read unresolved items, warnings and skipped conditions first. If a result is unexpected, compare the source, applicable rule, original response and program output to locate the cause.
+- Clarify and version. Explain how the rule applies across cases. Record the new version, the affected items and how they will be rechecked. For a software fault, correct the program and replay the saved response before considering a new request.
 - Freeze. Record the rules, prompts, configuration, code and inputs with SHA-256 before the run. The RAES repository's `tools/freeze.py` writes such a manifest for an explicit file list.
 - Run. The project's own runner sends the requests; this skill does not. A runner must not overwrite earlier output, must save every raw response, and must resume after an interruption without resubmitting finished items. A technical failure (a refusal, malformed output, a timeout) is retried with the same request and never counts as a decision.

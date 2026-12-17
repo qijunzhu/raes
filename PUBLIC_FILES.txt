@@ -71,6 +71,7 @@ skills/raes/assets/validation/screening/memo.md
 skills/raes/assets/validation/screening/prompt_abstract.md
 skills/raes/assets/validation/screening/prompt_full_text.md
 skills/raes/references/ai-step-order.md
+skills/raes/references/audit-mode.md
 skills/raes/references/s0-goal-and-criteria.md
 skills/raes/references/s1-s2-search-and-deduplication.md
 skills/raes/references/s10-s12-table-analysis-release.md
@@ -80,6 +81,7 @@ skills/raes/references/s6-same-study-check.md
 skills/raes/references/s7-data-preparation.md
 skills/raes/references/s8-coding.md
 skills/raes/references/s9-coding-audit.md
+skills/raes/scripts/audit.py
 skills/raes/scripts/check_codebook.py
 skills/raes/scripts/check_dispersion.py
 skills/raes/scripts/check_templates.py
@@ -114,6 +116,7 @@ templates/validation/screening/config.json
 templates/validation/screening/memo.md
 templates/validation/screening/prompt_abstract.md
 templates/validation/screening/prompt_full_text.md
+tests/test_audit_mode.py
 tests/test_check_dispersion.py
 tests/test_core.py
 tests/test_dedupe_records.py

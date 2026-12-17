@@ -1,6 +1,6 @@
 # RAES Protocol
 
-Version 0.4, draft. 2026-09-23. Distributed with RAES 0.5.1. The protocol and the software are numbered separately: this number changes when the text of the method changes, the software's when the templates, scripts or skill change.
+Protocol 0.4, revised 2026-12-17 for RAES 0.6.0. I track protocol and software versions separately.
 
 [English](PROTOCOL.md) | [简体中文](PROTOCOL.zh-CN.md)
 
@@ -48,7 +48,7 @@ The first half follows the PRISMA 2020 flow (Page et al., 2021): identification,
 | S3 Title and abstract screening | Code | Decision and reason for every record | Screening |
 | S4 Full-text screening | Code | Criterion-by-criterion evidence and a decision for every retrieved paper | Screening |
 | S5 AI cross-validation of screening | AI auditors | Audited samples of exclusions, confirmed misses, and the rule revisions they cause | Screening |
-| S6 Same-study check | Code | Groups of records that report the same study, one representative each | Included |
+| S6 Same-study check | Code | Links among records, reports, studies and samples, with a representative per study | Included |
 | S7 Data preparation (optional) | Code, optionally with AI assistance | Per-paper data summary, matched comparison data, tracker | |
 | S8 AI coding | AI executor | Per-paper coded rows in a fixed column template | |
 | S9 AI cross-validation of coding | AI auditors | Audit result for every row that feeds the analysis | |
@@ -83,29 +83,19 @@ What comes after screening is my own addition and came out of my project: the sa
 
 ## 4. Principles
 
-**1. Codebook first.** Every substantive judgment goes into a versioned codebook before any formal run. Prompts are generated from the codebook. When a run exposes an ambiguity, I fix the rule and bump the version. I do not patch the output by hand.
+I use six principles across projects. The examples in the following sections show how I applied them. Researchers can choose other procedures that meet the same requirements.
 
-**2. The AI executes rules; it does not set scope.** The executor may not rewrite, relax or replace a criterion. When the evidence is missing or ambiguous it returns `null` and records an unresolved item. It never fills a gap with a plausible value.
+**1. Researcher Control.** The researcher defines the scope, chooses the methods, assigns decision authority and remains responsible for the results. AI can propose and apply rules. It cannot change the research question or relax a criterion on its own.
 
-**3. The unit of judgment is the condition, not the paper.** Papers in experimental fields contain many arms, roles and outcomes. Eligibility and coding are decided for each one. A paper can be included while most of its conditions are not.
+**2. Rule-Based Execution.** Write substantive rules in a versioned codebook before the formal run and generate prompts from it. Identify the unit for each judgment. A report can qualify even when only one of its comparisons does. Apply the same rules to like cases. For example, I use a versioned cache when the same entity needs the same attributes across studies. Code handles identifiers, table assembly and statistical calculations.
 
-**4. Deterministic wherever possible.** Effect sizes, standard errors and confidence intervals are computed by code from coded inputs. The executor only selects the computation path. The same holds for table assembly, identifiers and every statistic in the analysis.
+**3. Transparency.** Explain the choices that affect the results, including assumptions, exceptions and changes. Distinguish reported observations, derived values and gaps in the evidence. Give the scope and limits of each check. Finding no misses in an audited sample does not rule out misses elsewhere.
 
-**5. Independent audit, with limits on what each auditor sees.** A screening auditor sees the paper and the rules. It does not see the earlier decision or the reason for it. A coding auditor must see the coded values, because those are what it checks. It does not see the executor's reasoning or any result computed later. In the full-text audit, two auditors work independently and a third is called only when they disagree. In the coding audit, one auditor checks every paper, and a second auditor is called only when a value is challenged. The second auditor does not see what the first one proposed. Human adjudication is limited to defined cases and must cite the page.
+**4. Independent Verification.** Before review, specify the scope, sampling design, information shown to each reader, stopping rule and procedure for disagreements. Screening reviewers do not see the earlier decision. Coding reviewers see the values they check but not the executor's reasoning or computed effects. Keep proposed corrections hidden from the independent adjudicator. Count only valid independent judgments. A technical failure contributes no decision or vote. Record authorized rulings separately.
 
-**6. A technical failure is not a decision.** Refusals, malformed output, schema failures and timeouts are retried under an unchanged request. They never count as an exclusion, a pass or a vote.
+**5. Traceability.** Link each judgment to a stable ID, the source location, the applicable rules and the original response. Freeze the rules, prompts, configuration, code and inputs with their hashes. If a change could affect decisions, pause the affected work, version the change, document its scope and revalidate affected records. Retain earlier results with their original dates and versions only after verifying unchanged inputs, identities and applicable rules.
 
-**7. Sampling and stopping rules are fixed in advance.** The sampling frame, strata, random seed and stopping conditions of each validation are written down before the first request is sent.
-
-**8. Everything that enters a formal run is frozen and hashed.** Rules, prompts, configuration, code and input files are recorded with hashes before the run. If one of them changes in a way that could change a decision, the run stops. The change gets a new version and a note on what it affects. The affected items are validated again. Results that are not affected can be kept, but only after checking that their inputs, identities and rules are exactly the same. They keep their original version and date.
-
-**9. Releases are immutable; pointers move.** A finished stage is saved as a dated release that is never edited. A small `CURRENT` file points to the active release. Superseded material is archived with a manifest, not deleted.
-
-**10. Offline reproducibility.** Every model response is saved. One command rebuilds all results from those saved responses, with the internet switched off. It does not search the databases again and it does not ask the models again. Collecting new responses is a separate step that needs explicit approval.
-
-**11. Cached attributes keep entities consistent across studies.** When the same entity appears in many studies, its coded attributes are looked up in a cache before anything is scored again. The cache is a versioned rule file like any other: an attribute that changes gets a new version, and the rows it affects are rerun. In my project the entities are AI models, and the attributes are measures such as model strength and openness.
-
-**12. Say what each validation shows and what it does not.** A clean audit of sampled exclusions supports the screening rule for that snapshot of the search. It is not proof that no eligible study was missed.
+**6. Reproducibility.** Keep dated releases intact and point `CURRENT` to the active one. Preserve original inputs, replies, corrections, code and manifests. One offline command rebuilds the results without a new search or model request. Collecting new responses requires separate authorization.
 
 ## 5. The order I follow at every step that calls an AI
 
@@ -164,9 +154,9 @@ Screening audit prompts provide the source material and the rules; coding audit 
 
 ### 5.4 Operate
 
-*Pilot.* Run a few items. Read the unresolved items, warnings and skipped conditions before reading the rows. When the executor did something I did not intend, the question is which rule allowed it.
+*Pilot.* I choose the number and mix of cases for the question and the variety of sources. I read unresolved items, warnings and skipped conditions first. If a result surprises me, I check the source, rule, original response and program output before deciding what to change.
 
-*Clarify and version.* Clarifications should be minimal and general: they state how the existing criterion applies to a recurring pattern, and they do not decide individual papers. Every clarification changes the version string, and I record which papers must be rerun because of it.
+*Clarify and version.* Clarifications should apply to a recurring pattern. I record the new version, which records the change could affect and how I will check them again.
 
 *Freeze.* Before the formal run, the rules, prompts, configuration, code and inputs are recorded with hashes.
 
@@ -222,7 +212,7 @@ The exported text file is the source from here on, and spreadsheets are only for
 
 **What I do.** The screen is rule-based, as in Robleto and Shehadeh (2025). I define the screening rules from the eligibility criteria, and they are written as a Python program. The program parses the exported text file into records and screens the title and abstract of each one. My own program parses EndNote's export directly. The program in this repository's templates reads a three-column table made from that export, with a record identifier, the title and the abstract, so that it does not depend on one reference manager's format. The goal at this stage is high recall. Because the screen is a program, the same record always receives the same decision, and the rule can be versioned like code. If your criteria cannot be expressed that way, the executor can screen under a codebook, prepared in the order of Section 5. The audit in S5 is the same in both cases.
 
-**Before moving on.** Every record has a decision and a reason. The preflight check confirms that the screened text is exactly the parsed source text.
+**Before moving on.** Every record has a decision and a reason. The preflight check confirms that the screened text is exactly the parsed source text. When either screen changes, I compare the two runs by record ID. I check entries, exits and changes of reason even when the number retained is unchanged. I separate changes in the available material from changes in the rules.
 
 ### S4 Full-text screening
 
@@ -231,7 +221,7 @@ The exported text file is the source from here on, and spreadsheets are only for
 
 **What I do.** This is the second phase of the same rule-based design. The program reads the text extracted from each PDF, by one extraction tool for the whole project with its version recorded, retrieves the passages relevant to each criterion, and records for every criterion whether it is supported, together with the evidence. The decision follows from the criteria.
 
-**Before moving on.** Keep the criterion-level record, because S5 uses it to find near misses. Full texts that could not be retrieved are counted separately from eligibility exclusions, as the PRISMA flow diagram requires. I also look at every paper the screen kept before it goes on to coding, because terms cannot decide every criterion. A paper that should not have been kept shows that a full-text rule is wrong, and it is handled as S5 describes.
+**Before moving on.** Keep the criterion-level record, because S5 uses it to find near misses. Full texts that could not be retrieved are counted separately from eligibility exclusions, as the PRISMA flow diagram requires. I also look at every paper the screen kept before it goes on to coding, because terms cannot decide every criterion. If a decision appears wrong, I check the criterion, source and implementation before taking the action described in S5.
 
 ### S5 AI cross-validation of screening
 
@@ -252,13 +242,17 @@ The question here is narrow: did the screens exclude anything they should have k
 
 *Title-and-abstract audit.* Draw rounds of previously unaudited exclusions, stratified by search batch. One blinded auditor reads each record. A "retain" answer is a candidate, not an error. The candidate's full text is retrieved and run through the frozen full-text screen, and papers that pass are then read by the independent auditors.
 
-*Stopping.* Each audit has its own stopping rule, written in the memo before the first request. For the title-and-abstract audit in my project: a round in which no candidate passes the full-text screen ends the audit. Rounds in which candidates pass the screen but are all excluded by the independent auditors count toward a cumulative total, and three such rounds end the audit. After a confirmed miss the audit continues, and every third confirmed miss triggers a review for systematic failure. A round is complete only when every record in it has a valid answer. A missing PDF, an exhausted retry or a paused budget leaves the round open, and an open round is not a round without a miss.
+*Stopping.* Set the rule for each audit before the first request. Specify the sampling unit, what counts as a new miss, how to link duplicates and how to handle later deliveries. For example, if the unit for stopping is a new report, a citation to an already included report stays in the sample but adds no new report.
+
+In my title-and-abstract audit, a round in which no candidate passed the full-text screen ended the audit. Rounds in which candidates passed the screen but were all excluded by independent auditors counted toward a cumulative total of three. Every third confirmed miss triggered a review for systematic failure. I required a valid answer for every record.
+
+Another project may allow the assessed cases to count after a documented, exhausted search for a missing full text. List unavailable sources separately, with no eligibility decision. Pending retrieval, available material awaiting review, unresolved technical failures and budget interruptions leave the round open. An open round earns no stopping credit. If a source arrives later, link it to the original round, review it and recalculate affected counts and stopping status under the agreed policy. Keep the previous tally.
 
 *What a confirmed miss changes.* No record enters or leaves the included set by hand. The included set is always what the rules produce. Rules stay fixed while an audit round runs, and they are revised after it.
 
 - A miss confirmed in the full-text audit shows that a full-text rule is wrong. I make the smallest general revision of the rule, give it a new version, rerun the full-text screen on every paper, archive the current audit run and freeze a fresh sample under the new rule. The paper is included when the revised rules include it. Records from a run that actually started are withheld from later samples within the same snapshot.
 - The title-and-abstract rules stay frozen, because changing them would change the input of every later stage. A record confirmed in the title-and-abstract audit goes onto a frozen list, which the full-text screen reads as additional input, and the full-text rules decide it. The screening program in this repository's templates reads that list with `--after-ta-audit`.
-- A wrong inclusion is handled like a wrong exclusion, wherever it surfaces: when I look at the kept papers, during coding, or in the coding audit. The full-text rules are revised and rerun. If the criterion itself was unclear, the clarifications in the eligibility file are revised too.
+- A possible wrong inclusion found at any stage goes to the person authorized to resolve eligibility. A coder cannot drop a report. If the screening rule is wrong, I revise it and rerun the screen. If the criterion was unclear, I revise the clarifications as well. A software fault calls for a fix and a replay of the affected inputs.
 - When I test a revised rule, I do not require that earlier exclusions stay excluded. An exclusion that nobody has read is not known to be right.
 
 **Before moving on.** The stopping rule has been met under the current rule versions. Every confirmed miss is included by the current rules, and one run of the programs reproduces the included set.
@@ -266,11 +260,11 @@ The question here is narrow: did the screens exclude anything they should have k
 ### S6 Same-study check
 
 **Done by:** code, with the researcher confirming unclear pairs from the sources.
-**In:** the included records after S5. **Out:** groups of records that report the same study, one representative for each, and the mapping from records to studies.
+**In:** the included records after S5. **Out:** a mapping from each record to its report, from each report to the studies it covers, and from each result to its sample. Select a representative for each study.
 
-**What I do.** The unit of a synthesis is the study, not the report (Lefebvre et al., 2025, Section 4.6; PRISMA 2020 draws the same line between records, reports and studies). Preprints, conference versions and journal versions of one study appear as separate records. A program compares every pair of included records on title similarity, author lists, and the similarity and relative length of the full texts, against written thresholds. It groups the matches and chooses a representative with a written rule: the published version first, then the later version. The representative is the record that stands for the study in the tables. The other reports stay linked to it, and a value that only the preprint or a supplement reports is taken from there under the source precedence written in the codebook. Choosing a representative counts the same participants once; it does not throw the other reports away. In my project, with the search through 2026-09-06, 85 included records correspond to 72 studies.
+**What I do.** The unit of a synthesis is the study, not the report (Lefebvre et al., 2025, Section 4.6; PRISMA 2020 draws the same line between records, reports and studies). Preprints, conference versions and journal versions of one study appear as separate records. A program compares every pair of included records on title similarity, author lists, and the similarity and relative length of the full texts, against written thresholds. It groups the matches and chooses a representative with a written rule: the published version first, then the later version. The representative is the record that stands for the study in the tables. The other reports stay linked to it, and a value that only the preprint or a supplement reports is taken from there under the source precedence written in the codebook. A report describing two experiments may contribute to two studies. If a second report repeats only the first experiment, I link that component to both sources and retain the second experiment separately. I record the page ranges, shared participants and common controls so that repeated evidence can be identified. In my project, with the search through 2026-09-06, 85 included records correspond to 72 studies.
 
-**Before moving on.** Every record belongs to exactly one group and every group has exactly one representative. If a threshold changes, the earlier result is kept and the new rule is rerun on all pairs. No pair is merged by hand: I confirm an unclear pair from the sources, write the evidence down, and the program applies the confirmation.
+**Before moving on.** Account for every included record and check the links in both directions. A study has a representative source and can have additional sources. Check uncertain overlaps against the original reports and document the decision. If a threshold changes, keep the old results and rerun the new rule on all pairs. Code applies the documented decisions.
 
 ### S7 Data preparation (optional)
 
@@ -293,7 +287,7 @@ An AI can assist with this stage, for example by reading a repository and writin
 **Done by:** the AI executor under the codebook; code validates the response and writes the rows.
 **In:** for each paper, the main PDF, supplements, the prepared data summary, the full codebook, the column template, the bank of comparison data and the entity cache. **Out:** per-paper coded rows in a fixed column template.
 
-**Plan.** One paper per request. The unit of coding is the condition. The memo fixes the inputs listed above, the output contract, the model and its settings, the pilot set, the expected cost and the rule for reruns.
+**Plan.** I used one paper per request and coded individual conditions. The memo records the inputs, output contract, pilot set, model settings, cost and rerun rules. It also specifies what scope the coder inherits, who resolves eligibility concerns and how to handle a report with no supported rows.
 
 **Codebook.** The coding codebook described in Section 5.2.
 
@@ -308,30 +302,30 @@ An AI can assist with this stage, for example by reading a repository and writin
 - warnings and unresolved items;
 - a self-check against the codebook.
 
-Rows are created even when statistics are missing. The numeric fields are `null` and the gap is listed as unresolved. The executor never computes effect sizes.
+Retain eligible observations even if statistics are missing. Enter `null` for missing values and explain the gap. The executor never computes effect sizes. If all components were skipped, identify each component and the evidence for skipping it. Report a possible eligibility error without changing the inclusion list.
 
-The runner does not overwrite earlier output, saves the raw response, and reports token usage. A separate step validates the JSON and writes the rows. If a long table is cut off, I change how the output is delivered, for example as a file, and I never fill in missing rows by hand. A rerun needs a documented reason, and the earlier output is archived.
+The runner preserves the raw response and reports token usage. A separate step validates the JSON and exports the rows. Check a suspected error against the source, rule, response and export. If a parser or validator caused it, fix the program and replay the saved reply. Preserve the first check. A truncated response needs a documented technical remedy. Never fill in missing rows by hand.
 
-**Before moving on.** Every paper in the queue has either validated rows or a recorded reason for waiting.
+**Before moving on.** Account for each report in the queue. Verify its rows or record the evidence, authority and reason for an approved zero-row disposition. Keep incomplete cases pending. A blank return alone cannot establish that nothing qualified.
 
 ### S9 AI cross-validation of coding
 
-**Done by:** an AI auditor from a vendor other than the executor's, a second blinded AI adjudicator, and the researcher for a restricted adjudication.
-**In:** the frozen set of rows that will feed the analysis. **Out:** an audit result for every row, and the confirmed corrections.
+**Done by:** an AI auditor from a different vendor where feasible, a second blinded AI adjudicator, and the researcher for a restricted adjudication.
+**In:** the frozen review frame, sources and rules. **Out:** a result for each target, a disposition for each material concern and a record of authorized corrections.
 
-**Plan.** Freeze the full set of rows that will feed the analysis, with the effect-size fields blank and hidden from auditors. Each paper is checked in three domains: effect-size inputs, the pairing of each row with its comparison row and the chosen computation path, and the moderators. Auditors cannot add, delete, split or merge rows, and they cannot reopen eligibility.
+**Plan.** I froze the rows that would feed the analysis, with effect-size fields blank and hidden. I checked effect inputs, the pairing of rows and calculation paths, and moderators. Specify who can independently assess each kind of issue and who may authorize a change. Reviewers flag problems without editing records or changing eligibility.
 
-**Codebook.** The auditor returns a pass unless the sources and the frozen rules support a specific correction at an exact row and field.
+**Codebook.** Give each material concern an ID. Record the target, source, applicable rule and proposed change if the evidence supports one. A possible omission can be identified by its source and comparison even when no row exists. An unresolved question, a grouping problem or a program flag needs a disposition even without a replacement value.
 
-**Prompts.** The auditor sees the sources, the frozen rules and the rows. The adjudicator of a challenge sees the same material and the challenged fields with their current values, but not the value the auditor proposed or the evidence for it.
+**Prompts.** Show the auditor the sources, rules and original rows. Give the adjudicator a neutral description of the scope, the same materials and the current values where present. Withhold the first reader's proposal, evidence and rationale. Both readers use the same production rules. Keep worked answers out of the review packets.
 
-**Operate.** Each challenge goes to the blinded adjudicator, who returns one of three results. *The current coding is supported:* the challenge is rejected and the coding stays. No human is needed, because two independent readings agree. *A correction is supported:* it is confirmed only when the adjudicator's corrected values match the auditor's hidden proposal exactly. Any difference goes to restricted human adjudication. *The source or the rule is ambiguous:* the item goes to restricted human adjudication.
+**Operate.** Route each substantive issue for independent verification. Under the blinded procedure I used, the adjudicator can support the current coding, identify a correction, or explain an ambiguity. Agreement requires the same targets and typed values, or the same operation on the same rows. Record a ruling with its evidence when the proposal is one-sided, readings differ or evidence is ambiguous. Keep unresolved issues open. Never retry a valid answer to select a preferred result.
 
-A confirmed error takes one of two routes. An error that belongs to one paper, under a rule that was already clear, is corrected by code from a reconciliation record that keeps the value before and after. An error that shows an unclear or wrong rule is fixed in the codebook: the smallest general change, a new version, and a new coding run of the papers the rule affects. Isolated rows are not patched. Running the coder again under unchanged rules is for technical failures only. It is not a way to fix a content error, because the errors of one model are not independent, and keeping the run that looks right selects by outcome.
+**Corrections.** The project may authorize reconciliation in S9 or recoding under a revised rule. For a rule gap, clarify it generally, version it and check all affected records. Preserve earlier answers. Keep the original version for unaffected records after verifying compatibility. Corrections from authors and published errata enter the same evidence trail.
 
-The audit runner never touches the production rows. After a codebook clarification, only the affected papers are audited again, and earlier passes keep the codebook version they were obtained under.
+For a field change, save the old and new values. For an addition, removal, split or merge, save the source, exact operation and a mapping between old and new row IDs. Keep retired IDs and give new rows fresh IDs. Code applies authorized decisions to a new table and verifies dependent links. Reviewers never overwrite the original.
 
-**Before moving on.** Every row in the frozen frame has an audit result.
+**Before moving on.** Check every target and match the issue list against the independent findings and decisions. Mark unresolved results explicitly. They cannot count as verified.
 
 ### S10 Master table and effect sizes
 
@@ -362,13 +356,13 @@ The audit runner never touches the production rows. After a codebook clarificati
 
 ## 7. Rules that apply to every audit
 
-**Blinding.** Screening auditors get the source and the rules. They do not get the original decision or its reason, the sampling rank, the batch, keyword flags or any later result. Coding auditors get the source, the rules and the coded rows, but not the executor's reasoning or any computed effect. When a coded value is challenged, the second auditor sees the same material and the challenged field with its current value, but not the value the first auditor proposed or the evidence for it.
+**Blinding.** Screening auditors receive the source and rules without the original decision, reason, rank, batch, keyword flags or downstream results. Coding auditors see the source, rules and coded rows without the executor's reasoning or computed effects. For independent adjudication show the current values or a neutral source scope for a possible omission. Hide the first reader's suggested change, evidence and reasoning.
 
-**Staged execution.** Auditors run in a fixed order with a checkpoint after each. The pauses exist to catch schema failures and provider errors before every reviewer has been paid for. They are not an opportunity to choose which records continue. No record may be added to or removed from the queue for the next reviewer.
+**Staged execution.** In my implementation auditors run in a fixed order with a checkpoint after each. The pauses exist to catch schema failures and provider errors before every reviewer has been paid for. They are not an opportunity to choose which records continue. No record may be added to or removed from the queue for the next reviewer.
 
-**Technical failures.** Each invocation allows a finite batch of new attempts per unresolved item. Attempt numbers increase across invocations, the request stays unchanged, and there is no lifetime cap; the budget approved in the stage memo bounds the total, and attempts beyond it need a new approval. If a raw response contains several JSON objects, it is accepted only when exactly one passes every validation check. The raw response is always preserved.
+**Technical failures.** Specify retry limits and costs in advance. In my implementation each invocation allows a finite batch of new attempts per unresolved item. Attempt numbers increase across invocations, the request stays unchanged, and there is no lifetime cap; the budget approved in the stage memo bounds the total, and attempts beyond it need a new approval. If a raw response contains several JSON objects, it is accepted only when exactly one passes every validation check. The raw response is always preserved.
 
-**What a pass means.** For screening: no confirmed false exclusion in the audited sample, under the frozen rules, for that search snapshot. For coding: the audited rows are consistent with the sources and the frozen rules. It does not audit papers or conditions that were never coded, and it is not a second full coding of the literature.
+**What a pass means.** For screening, no false exclusion was confirmed in the audited sample under the frozen rules for that snapshot. For coding, the checked records meet the rules in the domains reviewed. Checking supplied rows alone cannot establish that every eligible result was recorded.
 
 ## 8. What I report in the paper
 

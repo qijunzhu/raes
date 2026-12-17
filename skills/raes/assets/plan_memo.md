@@ -12,7 +12,8 @@ Canonical eligibility file and exact-byte hash: {{FILE_AND_SHA256}}
 
 ## 2. Units and inputs
 Distinguish search records, reports, underlying studies, conditions, arms and
-independent sampling units. One row represents {{ROW_UNIT}}.
+independent sampling units. Record how to link them when a report covers multiple
+studies or several reports use the same sample. One row represents {{ROW_UNIT}}.
 Row identity fields (exclude mutable numbers): {{IDENTITY_FIELDS}}
 Authorized sources and precedence: {{SOURCES}}
 Input versions, hashes and full-text availability: {{INPUT_MANIFEST}}
@@ -34,7 +35,7 @@ Researcher adjudication trigger and evidence required: {{HUMAN_BOUNDARY}}
 Do not send credentials or downstream statistics in review payloads.
 
 ## 5. Pilot and validation
-Pilot items and why each is diagnostic: {{PILOT}}
+Pilot size, selected items and what each tests: {{PILOT}}
 Validation target (false exclusions, input errors, pairing, etc.): {{TARGET}}
 Frame/census or sampling strata, seed and queue: {{FRAME}}
 Stopping rule, justification, escalation: {{STOPPING}}
@@ -50,7 +51,7 @@ A plan is not an authorization to run; that is recorded in section 6 and signed 
 
 ## 7. Version and completion
 Freeze input, prompt, codebook, model config and code versions for THIS stage.
-Impact assessment for changes and exact-reuse criteria: {{CHANGE_POLICY}}
+Change, cause, affected records, verification and exact-reuse criteria: {{CHANGE_POLICY}}
 Deliverables and file paths: {{DELIVERABLES}}
 Independent checks actually performed: {{CHECKS}}
 Completed scope: {{SCOPE}}

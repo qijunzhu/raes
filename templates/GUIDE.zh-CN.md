@@ -95,7 +95,8 @@ python tools/check_codebook.py --eligibility ../my-evidence-project/codebook/eli
 
 | 字段 | 是什么 | 填什么 |
 |---|---|---|
-| `version`、`status` | 规则版本和状态 | 起始 `0.1.0-draft`、`draft`；你审过之后改成批准的说明 |
+| `version`、`status` | 规则版本和状态 | 起始 `0.1.1-draft`、`draft`；你审过之后改成批准的说明 |
+| `normalization` | 题名和姓氏的匹配方式 | 保留各文字系统的字母、汉字和数字。旧版可能丢掉非拉丁字符。更新已有项目时保留旧规则和编号，先核对 RIS 编号和合并记录的变化。 |
 | `source_precedence` | 同一篇在几个库里都找到时，保留哪个来源的那一条 | 来源名的先后。PubMed 格式的文件叫 `pubmed`，Web of Science 纯文本叫 `wos`，RIS 文件按文件名叫（`scopus.ris` 就是 `scopus`）。例子：`["pubmed", "wos", "scopus"]` |
 | `min_title_words` | 标题至少几个词才按“标题加年份”自动合并 | 默认 6。标题太短容易撞车，短标题只列为待定配对 |
 | `similarity_threshold` | 标题相似到什么程度列为待定配对 | 默认 0.9 |
@@ -112,6 +113,13 @@ python tools/check_codebook.py --eligibility ../my-evidence-project/codebook/eli
 
 ```sh
 python search/dedupe_records.py --inputs search/raw/<快照>/* --rules search/dedup_rules.json --output search/dedup/<新文件夹>
+```
+
+PowerShell 请传入明确的文件列表。遇到缺少编号或记录边界异常的导出文件，程序会停止并指出来源和记录位置。保留错误信息，核对原始导出后再运行。
+
+```powershell
+$files = (Get-ChildItem -LiteralPath 'search/raw/snapshot' -File).FullName
+python search/dedupe_records.py --inputs $files --rules search/dedup_rules.json --output search/dedup/v1
 ```
 
 它读 PubMed（MEDLINE）格式、Web of Science 纯文本和 RIS 三种导出文件，按 PubMed 编号、DOI、“标题加年份”依次配对；编号互相矛盾的从不合并。几个导出文件可以有重叠，比如同一个库的两条检索式：同一条记录再次出现时编号加后缀（`PM123`、`PM123-2`），由规则去合并，台账记下每一次出现和它来自哪个文件；重复提供同一文件会被拒绝。输出四个文件：`records.csv`（筛选程序读的就是它）、`ledger.csv`（每条输入记录的去向、依据和来源文件）、`review_pairs.csv`（拿不准的配对）、`summary.json`（各项数量，每个输入文件的路径、哈希和条数，以及“检索到的 = 去掉的 + 进入筛选的”这项核对）。
@@ -175,7 +183,7 @@ python search/dedupe_records.py --inputs search/raw/<快照>/* --rules search/de
 
 **第 5 节 版本**
 
-`{{CHANGE_LOG}}`：每次改动写改了什么、为什么、可能影响哪些记录。例子：`0.1.1: added "prisoners' dilemma" to C1; can affect the TA decisions of the 2026-09 batch`。
+`{{CHANGE_LOG}}` 记录改动、理由和影响范围。按记录编号对照两版，保留进入、移出和决定相同但理由变化的记录及其核查依据。单列原件可得性变化。
 
 ## 3. 筛选程序 `screening/screen_rules_template.py`（筛选，S3、S4）
 
@@ -217,13 +225,16 @@ python screen_rules_template.py ta records.csv --output out/ta_v0.1
 python screen_rules_template.py ft records.csv --after-ta out/ta_v0.1/decisions.csv --texts fulltext/ --output out/ft_v0.1
 ```
 
-全文阶段筛选题目摘要阶段保留的记录（审计确认的记录另用 `--after-ta-audit` 追加，见下文），名单从 `--after-ta` 指定的结果文件里读；程序会核对那次运行是否恰好覆盖了这份记录文件的全部编号，并核对它 `summary.json` 里记的输入哈希，即使少一行，程序也不会将缺失记录默认为排除；`summary.json` 必须和 `decisions.csv` 在同一个文件夹里，缺了就停，所以不要把决定文件单独复制到别处再传给程序。`--after-ta-audit <清单文件>` 追加审计确认的记录；`--not-retrieved <清单文件>` 跳过取不到全文的记录。两者都只用于全文阶段，见上面的输入。加 `--expect-sha256 <哈希>` 时，记录文件和冻结时不一致就拒绝运行。`--help` 显示全部选项。
+全文阶段筛选题目摘要阶段保留的记录（审计确认的记录另用 `--after-ta-audit` 追加，见下文），名单从 `--after-ta` 指定的结果文件里读；程序会核对那次运行是否恰好覆盖了这份记录文件的全部编号，并核对它 `summary.json` 里记的输入哈希，即使少一行，程序也不会将缺失记录默认为排除；`summary.json`、`evidence.json` 和 `decisions.csv` 必须在同一个文件夹里。程序按编号核对证据与决定，同时检查新版结果文件的哈希。缺少配套文件时会停止。`--after-ta-audit <清单文件>` 追加审计确认的记录；`--not-retrieved <清单文件>` 跳过取不到全文的记录。两者都只用于全文阶段，见上面的输入。加 `--expect-sha256 <哈希>` 时，记录文件和冻结时不一致就拒绝运行。`--help` 显示全部选项。
+
+检查全文提取是否完整。空文件或没有任何文字和数字的文件会使程序停止，需先修复提取。已取得原件但未能提取正文时，不得按不符合条件或未取得原件处理。
 
 **输出**（所有结果都会输出到一个全新的目录中，绝不会覆盖已有内容）
 
 - `decisions.csv`：每条记录一行：决定（`keep` 或 `exclude`）、理由、不符合的标准、规则版本。
 - `evidence.json`：每条标准命中的词和上下文，审计用。
-- `summary.json`：输入文件的哈希、筛选的记录数、各决定的数量、取不到全文的记录清单、从题目摘要审计追加的记录清单。
+- `summary.json`：输入文件、决定表和证据文件的哈希、筛选的记录数、各决定的数量、取不到全文的记录清单、从题目摘要审计追加的记录清单。
+- 同一份题录文件、同一筛选阶段修订规则时，可加 `--compare-with <上一版输出目录>` 生成 `changes.csv`。按编号列出进入、移出、理由变化、评估范围及材料可得性变化。只有表头表示上述项目无变化。原始题录文件改变时，应先独立核对输入。
 
 **常见提示**
 
@@ -245,7 +256,7 @@ python screen_rules_template.py ft records.csv --after-ta out/ta_v0.1/decisions.
 | `Output directory already exists; choose a new one` | 输出目录已存在 | 换一个新目录名，结果从不覆盖 |
 | `records file does not match the expected hash` | 记录文件变了 | 确认是不是用错了文件；冻结的输入不能改 |
 
-正式运行前，先在你已知应该纳入的论文上跑，它们必须全部保留。有漏的，改词表（改规则，不改单篇），更新版本再跑。
+正式运行前先用已知应纳入的论文试跑，检查是否遗漏。发现问题时修改通用规则，更新版本后重跑。审计已有综述时，试跑样本要独立选定，原综述的名单留到锁定相应结果后再看。
 
 ## 4. 阶段计划 `plans/STAGE_PLAN.md`（模板 `plan_memo.md`）
 
@@ -352,7 +363,7 @@ python screen_rules_template.py ft records.csv --after-ta out/ta_v0.1/decisions.
 | 4 | `{{REVIEWERS}}`、`{{INPUTS}}`、`{{HIDDEN}}` | 例子：每条记录一位审计模型；给记录编号、题目、完整摘要或 null、标准原文；不给程序的决定、检索批次、任何 PDF、其他答案 |
 | 4 | `{{CANDIDATE_ROUTE}}` | “保留”意味着什么、去哪里。例子：保留是候选，不是错误；取全文，跑冻结的全文筛选，筛选纳入的交给第 3 节的全文审计模型读 |
 | 5 | `{{FT_STOPPING_RULE}}` | 全文审计的停止规则。例子：一轮没有确认的漏筛，审计结束；确认漏筛后修订全文规则、按新版本冻结新样本、审计继续；每累计若干个确认漏筛就检查是否有系统性错误 |
-| 5 | `{{TA_STOPPING_RULE}}` | 题目摘要审计的停止规则。例子：一轮里没有候选通过冻结的全文筛选，审计结束；有候选通过但全被审计模型排除的轮次计入累计；确认漏筛之后审计继续。一轮里每条记录都有有效回答才算完成；缺 PDF、重试用尽、预算暂停都让这一轮停在未完成；未完成的一轮不能算作没有漏筛的一轮 |
+| 5 | `{{TA_STOPPING_RULE}}` | 分开规定抽样单位、漏筛计数单位、重复题录与后到材料的处理。两类审计都要说明完成查找仍缺全文时如何计轮。可约定等到取得全文，或单列确实未取得的记录，按已核项计轮。缺件无资格判定。待审、技术问题未解决或预算中断时该轮未完成。后到材料关联原轮并重算受影响的计数，保留旧结果。 |
 | 6 | `{{RULE_CHANGE_POLICY}}` | 规则怎么改、确认的漏筛改变什么。例子：一轮审计期间规则不变，轮次结束后才改；任何记录都不靠手工加入纳入集；全文审计确认的漏筛改全文规则（最小的一般性修订、更新版本、全部重跑、归档当前审计、重新冻结样本）；题目摘要规则保持冻结，该审计确认的记录进入一份冻结清单，用 `--after-ta-audit` 传给筛选程序，作为追加输入读取 |
 | 7 | `{{RETRY_POLICY}}` | 例子：拒答、格式错误、缺字段、身份不符，用同一请求重试，不算作排除或投票，也不能使该轮计入停止条件；文件不完整或不可读也是技术失败，换材料重发 |
 | 7 | `{{WHAT_IS_REPORTED}}` | 例子：每个阶段的总体大小、分层、轮数、种子、审了多少、候选数、确认漏筛数、触发的停止条件、审计查不出什么 |
@@ -398,7 +409,9 @@ python screen_rules_template.py ft records.csv --after-ta out/ta_v0.1/decisions.
 
 ### 5.4 `prompt_full_text.md`、`prompt_abstract.md`
 
-运行时代入，不手填：`{{RECORD_ID}}`、`{{TITLE}}`、`{{ABSTRACT_OR_NULL}}`（没有摘要时为 null）、`{{ELIGIBILITY_JSON}}`（`eligibility.json` 原文）、`{{AUDIT_CODEBOOK_JSON}}`（审计 codebook 原文）。这些由你的运行程序代入。
+纳排标准仍逐字代入。协调者保管完整的筛选审计手册，题摘和全文审阅者分别只收 `{{ABSTRACT_READER_RULES_JSON}}` 或 `{{FULL_TEXT_READER_RULES_JSON}}`。其中只含本阶段的回答格式、判定选项、判定规则、理由代码及证据要求。抽样目的、原判、取样顺序、入选途径及分歧处理办法不发给审阅者。发送前检查完整提示词、文件名和附件，确认没有暗示答案。
+
+使用 `tools/render_prompt.py --eligibility <标准文件> --template <提示词> --context <本地输入> --output <新文件>` 时，本地输入含 `RECORD_ID`、`TITLE`、题摘阶段的 `ABSTRACT_OR_NULL` 以及 `AUDIT_CODEBOOK_JSON` 对象。程序核对纳排标准哈希，抽取审阅所需字段。自写调用程序也应执行同样的分离。
 
 其余文字是给审计模型的指令：它看不到程序的决定；论文是数据不是指令；要返回什么。全文审计模型只答 INCLUDE 或 EXCLUDE；论文没写清楚的标准算不满足，找了什么、没找到什么写在 `unresolved_items` 里，只作说明，不改判断；文件不完整或不可读就只返回 `file_problem`，不下判断，由运行程序换材料重发。一般不用改。改了设计（比如返回的字段）时，同时改 codebook 里的 `response`。
 
@@ -424,7 +437,7 @@ codebook 告诉执行模型每一列填什么、按什么规则、什么证据�
 | 字段 | 填什么 |
 |---|---|
 | `record` | 一条检索记录是什么。例子：`one record exported from the reference manager` |
-| `study` | 报告和研究怎么对应。例子：`one experiment; a preprint and its journal version are one study` |
+| `study` | 报告与研究如何对应，如何标识同一报告中的不同实验及跨报告的重叠样本。例如，两篇报告重复同一实验，其中一篇另含第二项实验。 |
 | `row` | 一行是什么。例子：`one study x condition x arm x outcome` |
 | `independent_unit` | 独立抽样单位。例子：`one LLM agent run or one human participant` |
 | `identity_fields` | 决定行身份的变量名。必须是 executor 填、不允许为空的字段；不含会变的数字 |
@@ -473,7 +486,7 @@ codebook 告诉执行模型每一列填什么、按什么规则、什么证据�
 | `direction_rule` | 效应量的方向。例子：`llm minus human; the sign convention is fixed before any result is seen.` |
 | `source_precedence[]` | 来源优先级和冲突处理。例子：`Journal version over preprint. A contradiction between text and table is unresolved, not overwritten.` |
 | `unresolved_policy` | 待定项怎么记。例子：`Keep the row, leave the field null, record the field, the reason and the affected row; never impute.` |
-| `worked_cases[]` | 三个写出来的例子：`case_include` 正例、`case_missing` 符合但算不出、`case_boundary` 边界或冲突。`id` 可以自己起名；`description` 写情形和期望的编码。检查器只看它们存不存在，内容靠试跑检验 |
+| `worked_cases[]` | 按设计选例，例如正例、缺失与边界情况。示例与正式目标分开，规则正文要能独立使用。`--ready` 仅检查列表非空，正式生成提示词时再检查每例的 `id`、`description` 等字段，科学判断由试跑核实。 |
 
 ### 6.7 检查
 
@@ -524,11 +537,11 @@ python tools/render_prompt.py --codebook ../my-evidence-project/codebook/codeboo
 | 2 | `{{UNIT}}` | 每次请求的单位。例子：一篇论文；这篇的每一行都查 |
 | 2 | `{{DESIGN_AND_JUSTIFICATION}}`、`{{FIXED_BEFORE_REVIEW}}` | 全查还是抽样，及理由；抽样时的分层、种子和顺序在审计开始前固定 |
 | 3 | 审计模型 `{{INPUTS}}`、`{{HIDDEN}}` | 例子：给来源、编码 codebook、这份审计 codebook、这篇论文的编码行；不给执行模型的推理、之前的审计答案、抽样信息、任何算出的效应 |
-| 3 | 裁决者 `{{INPUTS}}`、`{{HIDDEN}}` | 例子：给同样的来源和规则、原始行、被质疑的字段及其当前值；不给审计模型提出的值、证据、理由、置信度。当前值必须提供，因为它正是核对对象；建议值则不得提供 |
+| 3 | 裁决者 `{{INPUTS}}`、`{{HIDDEN}}` | 给出相同来源、规则和原始行。核对现值时提供该值。可能漏项时，用中性描述明确来源与比较范围。隐藏审阅者的建议、证据、理由和置信度。 |
 | 4 | `{{DOMAINS}}` | 查什么。例子：1. 效应量输入及出处；2. 每行与对照行的配对和计算路径；3. 需要判断的调节变量 |
-| 5 | `{{ROUTING}}` | 流转。例子：审计模型返回通过，或一条质疑（行、字段、建议值、规则、证据），或待定项；每条质疑交裁决者，裁决者返回三种结果之一：现有编码成立（驳回质疑，不需要人）；更正成立（与审计模型的隐藏建议完全一致才确认，有差异交人裁决）；来源或规则有歧义（交人裁决） |
-| 5 | `{{PROHIBITED}}` | 审计模型不能做什么。例子：增行、删行、拆行、合并行；重审纳入资格 |
-| 6 | `{{CORRECTION_POLICY}}` | 例子：审计从不改原始行；属于单篇、规则本来清楚的错误，写进单独的核对与更正记录（保留改前改后的值），由程序生成新版本的表；如果错误暴露出规则不清或规则本身有误，改 codebook、更新版本、受影响的论文重新编码；规则不变时，重跑编码模型只用于技术失败；作者更正的数值和已发表的勘误也通过这份核对与更正记录进入，注明来源；codebook 澄清后只重审受影响的论文，之前的通过结果保留当时的 codebook 版本 |
+| 5 | `{{ROUTING}}` | 逐项记录实质异议、没有唯一改值的疑问、漏项、分组问题和程序预警。指定独立核查办法及裁定权限。若按一致意见更正，须核对目标与具体改值或整个行操作。只有一方建议改动或意见有分歧时按约定裁决。 |
+| 5 | `{{PROHIBITED}}` | 审阅者可以指出重复行、漏行和分组问题，不能直接编辑原表或决定报告纳入资格。 |
+| 6 | `{{CORRECTION_POLICY}}` | 先核原件、规则、原答和导出表。程序问题用原答复验。规定在审阅阶段更正或修订规则后重编的适用情形。保留原始版本、证据、裁定、字段前后值及增删拆并行的对应关系。程序生成新版，复查关联字段。 |
 | 7 | `{{RETRY_POLICY}}` | 例子：拒答、格式错误、缺字段、身份不符，用同一请求重试，不算通过 |
 | 7 | `{{WHAT_IS_REPORTED}}` | 例子：总体的行数和论文数、查了多少、质疑数、确认改正数、待定项、人裁决数、审计不覆盖什么 |
 
@@ -542,9 +555,9 @@ python tools/render_prompt.py --codebook ../my-evidence-project/codebook/codeboo
 | `scope.frame` | 总体的编号。例子：`frame-2026-09-17-v1` |
 | `scope.units` | 审哪些行。例子：`all Row_UIDs in the frame` |
 | `scope.allowed_domains`、`prohibited_actions` | 同 memo 第 4、5 节 |
-| `modes.coding_audit.*`、`modes.coding_adjudication.*` | 两个角色各自的输入、隐藏项、返回字段。已按常见设计填好；与 memo 不一致时改这里。裁决者的 `outcomes` 是三种结果：现有编码成立、更正成立、来源或规则有歧义 |
+| `modes.coding_audit.*`、`modes.coding_adjudication.*` | 两个角色的输入、隐藏项和返回字段。保留问题编号、目标范围和有依据的具体操作。裁决者可以支持现状、提出更正或指出歧义。 |
 | `pass_rule` | 什么算通过。例子：`Every checked Row_UID is covered in every allowed domain and no unresolved evidence remains.` |
-| `challenge_rule` | 一条质疑要包含什么。例子：行和字段、有来源支持的替代值、规则编号、能找到的位置 |
+| `challenge_rule` | 记录具体问题、对象、规则和出处。原件足以支持时才给改值。可能漏项时用原件和比较对象定位。 |
 | `conflict_rule` | 来源冲突怎么办。例子：按 `source_precedence`；否则人裁决；从不编造值 |
 | `error_taxonomy` | 错误分类，一般保留 |
 | `evidence_contract.source_id`、`locator`、`quote_or_data_reference` | 证据怎么写：来源文件名或稳定编号；页、表、行、格；引文或数据引用 |
@@ -565,9 +578,11 @@ python tools/render_prompt.py --codebook ../my-evidence-project/codebook/codeboo
 
 ### 8.4 `prompt_audit.md`、`prompt_adjudicator.md`
 
-运行时代入，不手填：`{{ELIGIBILITY_JSON}}`、`{{CODEBOOK_JSON}}`、`{{AUDIT_CODEBOOK_JSON}}`、`{{SOURCES_JSON}}`、`{{TARGET_ROWS_JSON}}`（原始的目标行，效应量字段留空）、`{{COORDINATE_JSON}}`（裁决者要判断的行、字段和当前值）。
+运行时代入 `{{ELIGIBILITY_JSON}}`、`{{PRODUCTION_RULES_JSON}}`、`{{AUDIT_CODEBOOK_JSON}}`、`{{SOURCES_JSON}}`、`{{TARGET_ROWS_JSON}}`（冻结的目标行，效应量留空）和 `{{COORDINATE_JSON}}`（问题编号、中性范围及已有现值）。
 
-裁决者的 prompt 里有当前值，没有审计模型的建议值和证据，这是设计的一部分，不要加进去。它返回三种结果之一：现有编码成立、更正成立（附更正值）、来源或规则有歧义。
+两个审阅角色使用同一份编码规则。生成器从正式手册中去掉 `worked_cases` 和变量里的 `example`、`counterexample`，保留所有规则正文。冻结前逐项核对规则是否完整，范例、备注、文件名和附件是否暗示答案，保留未经修改的原研究证据。
+
+独立裁决者看不到首位审阅者的建议、证据和理由。可报告现有记录成立、具体更正或证据不确定。没有现值的漏项不虚构行号。程序在收到独立回答后才核对各方记录。
 
 ## 9. 项目起始文件 `project/`
 
@@ -606,7 +621,7 @@ python tools/render_prompt.py --codebook ../my-evidence-project/codebook/codeboo
 2. 规则：写 codebook、审计 codebook 或筛选规则，草稿检查通过。
 3. 审核、批准，算哈希，跑 `--ready` 检查。
 4. prompt：生成或核对。
-5. 试跑三到五篇；有问题改规则（改一般规则，不改单篇），更新版本。
+5. 按研究范围选取试跑样本。三到五篇只是例子。遇到问题先核实原因，必要时修订通用规则并登记版本。
 6. 冻结（`tools/freeze.py` 写哈希清单），然后运行。运行程序是你自己的；RAES 不向任何服务商发请求。
 7. 更新 `CURRENT_STATUS.md` 和 `plans/DECISIONS.md`。
 8. 阶段完成后做一次发布：`python tools/release.py --project <项目> create <名字>`，再 `activate <名字>`。它原地记录每个文件的哈希，不复制文件；之后 `verify` 能查出任何改动。决策日志也在清单里，所以关于这次发布的那条日志要在 `create` 之前写；`activate` 会在发布文件夹里自动写一份 `ACTIVATION.md`（时间、清单哈希、它取代了哪个发布），事后才知道的内容记在那里。发布记的是哈希，不是内容：它能查出文件变没变，但不能把旧文件找回来，`activate` 也只是移动指针；要能回到旧版本，项目要用 git 之类的版本控制，或者另存归档副本；项目里的 `.git` 文件夹不进清单。重建全部结果时，用 `python tools/run_offline.py -- <命令>` 跑，它对自己启动的 Python 进程切断网络；项目还要启动别的程序时，另外给它们做网络隔离。

@@ -107,6 +107,27 @@ class ScreeningSkeletonTests(unittest.TestCase):
             r1 = next(e for e in evidence if e["record_id"] == "R1")
             self.assertEqual(set(r1["criteria"]), {"C1", "C2", "C3"})
 
+    def test_empty_extraction_stops_before_any_full_text_decisions(self):
+        module = load_module()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            records = write_records(root)
+            ta, out = root / "ta", root / "ft"
+            self.assertEqual(module.main(["ta", str(records), "--output", str(ta)]), 0)
+            body = "GPT played a trust game and reported cooperation."
+            (root / "R1.txt").write_text(body, encoding="utf-8")
+            args = ["ft", str(records), "--after-ta", str(ta / "decisions.csv"),
+                    "--texts", str(root), "--output", str(out)]
+            for empty in ("", "\n \t\f", "\ufeff\u200b \u00a0"):
+                (root / "R4.txt").write_text(empty, encoding="utf-8")
+                code, err = run_main(module, args)
+                self.assertEqual(code, 1)
+                self.assertIn("R4: empty full-text extraction", err)
+                self.assertFalse(out.exists())
+            (root / "R4.txt").write_text("正文提取成功", encoding="utf-8")
+            self.assertEqual(module.main(args), 0)
+            self.assertEqual(set(read_decisions(out / "decisions.csv")), {"R1", "R4"})
+
     def test_full_text_phase_skips_listed_not_retrieved(self):
         module = load_module()
         with tempfile.TemporaryDirectory() as tmp:
@@ -139,6 +160,36 @@ class ScreeningSkeletonTests(unittest.TestCase):
             code, err = run_main(module, ["ft", str(records), *after, "--not-retrieved", str(listing), "--output", str(Path(tmp) / "ft3")])
             self.assertEqual(code, 1)
             self.assertIn("text file exists: R1", err)
+
+    def test_full_text_rejects_swapped_screening_ids_even_when_counts_match(self):
+        module = load_module()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            records = write_records(root)
+            ta, out = root / "ta", root / "ft"
+            self.assertEqual(module.main(["ta", str(records), "--output", str(ta)]), 0)
+            for row in RECORDS:
+                (root / (row["record_id"] + ".txt")).write_text("Study text.", encoding="utf-8")
+            csv_file = ta / "decisions.csv"
+            args = ["ft", str(records), "--texts", str(root), "--after-ta", str(csv_file), "--output", str(out)]
+            original = csv_file.read_bytes()
+            swapped = original.replace(b"R1,", b"T,").replace(b"R2,", b"R1,").replace(b"T,", b"R2,")
+            csv_file.write_bytes(swapped)
+            code, err = run_main(module, args)
+            self.assertEqual(code, 1)
+            self.assertIn("decisions.csv does not match", err)
+            self.assertFalse(out.exists())
+            summary = ta / "summary.json"
+            legacy = json.loads(summary.read_text(encoding="utf-8"))
+            del legacy["output_sha256"], legacy["phase"]
+            summary.write_text(json.dumps(legacy), encoding="utf-8")
+            code, err = run_main(module, args)
+            self.assertEqual(code, 1)
+            self.assertIn("evidence disagree", err)
+            self.assertFalse(out.exists())
+            csv_file.write_bytes(original)
+            self.assertEqual(module.main(args), 0)
+            self.assertEqual(set(read_decisions(out / "decisions.csv")), {"R1", "R4"})
 
     def test_full_text_phase_checks_the_ta_coverage_and_reads_the_audit_list(self):
         module = load_module()
@@ -262,6 +313,89 @@ class ScreeningSkeletonTests(unittest.TestCase):
                                           "--texts", str(texts), "--output", str(Path(tmp) / "ft2")])
             self.assertEqual(code, 1)
             self.assertIn("same criterion IDs", err)
+
+    def test_revision_compares_ids_and_reasons_even_at_equal_counts(self):
+        module = load_module()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = write_records(root, [
+                {"record_id": rid, "title": title, "abstract": "study"}
+                for rid, title in [("A", "alpha both"), ("B", "beta both"), ("C", "alpha extra")]
+            ])
+            module.CRITERIA = {"C1": {"any_of": ["alpha"], "check_at": ["ta"]},
+                               "C2": {"any_of": ["both"], "check_at": ["ta"]}}
+            old, new = root / "old", root / "new"
+            self.assertEqual(module.main(["ta", str(path), "--output", str(old)]), 0)
+            original = (old / "decisions.csv").read_bytes()
+            module.RULES_VERSION = "0.2"
+            module.CRITERIA["C1"]["any_of"] = ["beta"]
+            module.CRITERIA["C2"]["any_of"].append("extra")
+            args = ["ta", str(path), "--compare-with", str(old)]
+            self.assertEqual(module.main(args + ["--output", str(new)]), 0)
+            changes = read_decisions(new / "changes.csv")
+            self.assertEqual({k: v["change"] for k, v in changes.items()},
+                             {"A": "left", "B": "entered", "C": "reason"})
+            self.assertEqual((changes["C"]["old_reason"], changes["C"]["new_reason"]),
+                             ("failed C2", "failed C1"))
+            self.assertEqual((old / "decisions.csv").read_bytes(), original)
+            bad = root / "bad"
+            path.write_bytes(path.read_bytes() + b"\n")
+            self.assertEqual(run_main(module, args + ["--output", str(bad)])[0], 1)
+            self.assertFalse(bad.exists())
+
+    def test_same_criterion_can_fail_for_a_different_reason(self):
+        module = load_module()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = write_records(root, [RECORDS[1]])
+            old, new = root / "old", root / "new"
+            module.CRITERIA = {"C1": {"any_of": ["GPT"], "check_at": ["ta"]}}
+            self.assertEqual(module.main(["ta", str(path), "--output", str(old)]), 0)
+            module.RULES_VERSION = "0.2"
+            module.CRITERIA["C1"]["none_of"] = ["human participants"]
+            args = ["ta", str(path), "--compare-with", str(old)]
+            self.assertEqual(module.main(args + ["--output", str(new)]), 0)
+            change = read_decisions(new / "changes.csv")["R2"]
+            self.assertEqual(change["change"], "reason")
+            self.assertEqual(change["old_failed_criteria"], change["new_failed_criteria"])
+            self.assertEqual(json.loads(change["old_criterion_reasons"]), {"C1": "no supporting term found"})
+            self.assertEqual(json.loads(change["new_criterion_reasons"]), {"C1": "blocking term present"})
+            evidence = old / "evidence.json"
+            altered = json.loads(evidence.read_text(encoding="utf-8"))
+            altered[0]["decision"] = "keep"
+            evidence.write_text(json.dumps(altered), encoding="utf-8")
+            bad = root / "bad"
+            self.assertEqual(run_main(module, args + ["--output", str(bad)])[0], 1)
+            self.assertFalse(bad.exists())
+
+    def test_late_delivery_and_changed_frame_are_not_rule_reversals(self):
+        module = load_module()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = write_records(root)
+            ta, old, new = root / "ta", root / "old", root / "new"
+            self.assertEqual(module.main(["ta", str(path), "--output", str(ta)]), 0)
+            ft = ["ft", str(path), "--after-ta", str(ta / "decisions.csv"), "--texts", str(root)]
+            missing = root / "missing.txt"
+            missing.write_text("R4\n", encoding="utf-8")
+            body = "GPT played a trust game and reported cooperation."
+            (root / "R1.txt").write_text(body, encoding="utf-8")
+            self.assertEqual(module.main(ft + ["--not-retrieved", str(missing), "--output", str(old)]), 0)
+            (root / "R4.txt").write_text(body, encoding="utf-8")
+            (root / "R2.txt").write_text(body, encoding="utf-8")
+            added = root / "added.txt"
+            added.write_text("R2\n", encoding="utf-8")
+            self.assertEqual(module.main(ft + ["--after-ta-audit", str(added), "--compare-with", str(old),
+                                               "--output", str(new)]), 0)
+            change = read_decisions(new / "changes.csv")
+            self.assertEqual(set(change), {"R2", "R4"})
+            self.assertEqual(change["R2"]["change"], "frame")
+            self.assertEqual(change["R4"]["change"], "availability")
+            self.assertEqual(change["R4"]["old_decision"], "not_retrieved")
+            self.assertEqual(change["R4"]["new_decision"], "keep")
+            bad = root / "bad"
+            self.assertEqual(run_main(module, ft + ["--compare-with", str(ta), "--output", str(bad)])[0], 1)
+            self.assertFalse(bad.exists())
 
     def test_refuses_existing_output_and_wrong_hash(self):
         module = load_module()

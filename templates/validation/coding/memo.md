@@ -19,7 +19,7 @@ What error the audit looks for: {{TARGET}} (for example: wrong effect-size input
 ## 3. Reviewers and what each sees
 
 - Auditor: receives {{INPUTS}} (for example: the sources, the coding codebook, this audit codebook and the coded rows of the paper); does not receive {{HIDDEN}} (for example: the executor's reasoning, earlier audit answers, sampling information, any computed effect).
-- Adjudicator: receives {{INPUTS}} (for example: the same sources and rules, the original rows, and the challenged fields with their current values); does not receive {{HIDDEN}} (for example: the auditor's proposed value, evidence, rationale or confidence).
+- Adjudicator inputs and information withheld: {{INPUTS}}, {{HIDDEN}}. Supply the same sources, rules and original rows. Show existing values or a neutral source scope for a suspected omission. Hide the first reader's proposed changes, evidence, reasoning and confidence.
 
 ## 4. What is checked
 
@@ -27,11 +27,13 @@ What error the audit looks for: {{TARGET}} (for example: wrong effect-size input
 
 ## 5. Routing
 
-{{ROUTING}} (for example: the auditor returns a pass, or a challenge with an exact row, field, proposed value, rule and evidence, or an unresolved item; every challenge goes to the adjudicator, who returns one of three results: the current coding is supported, and the challenge is rejected without a human; a correction is supported, and it is confirmed only when it matches the auditor's hidden proposal exactly, any difference going to restricted human adjudication; or the source or the rule is ambiguous, which goes to restricted human adjudication). What reviewers may not do: {{PROHIBITED}} (for example: add, delete, split or merge rows; reopen eligibility).
+{{ROUTING}}. For each material concern record its ID, target scope, rule, source and independent disposition. Include unresolved questions without a proposed value, omitted or repeated rows, grouping issues and program flags. Specify the independent check and escalation route for each. If relying on agreement, require the same targets and proposed values or the same complete operation. Record who may settle a disagreement, a one-sided proposal or an ambiguity. Keep outstanding questions visible.
+
+{{PROHIBITED}}. Reviewers can flag structural issues but may not edit the table or decide report eligibility.
 
 ## 6. Corrections and versions
 
-{{CORRECTION_POLICY}} (for example: original rows are never edited by the audit; an error that belongs to one paper, under a rule that was already clear, is written in a separate reconciliation record with the value before and after, and applied to a new version of the table by code; an error that shows an unclear or wrong rule changes the codebook, with a new version and a new coding run of the affected papers; running the coder again under unchanged rules is for technical failures only; corrected values from authors and published errata enter through the same reconciliation record, with their source; after a codebook clarification only the affected papers are audited again, and earlier passes keep the codebook version they were obtained under).
+{{CORRECTION_POLICY}}. Check the raw reply against the source, rule and exported result. Replay software fixes on the original reply. For authorized corrections, retain the evidence, ruling, prior values and replacements. Record each row addition, removal, split or merge with a stable ID map. Include relevant errata and author corrections. Code builds a new version and verifies affected references. Specify when to reconcile in S9 and when to recode and reassess affected records under revised rules. Preserve the original version for verified unaffected records. Do not resample a valid answer under unchanged rules.
 
 ## 7. Technical failures and reporting
 

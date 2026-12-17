@@ -6,20 +6,12 @@ authors:
   - family-names: "Zhu"
     given-names: "Qijun"
     affiliation: "George Mason University"
-version: "0.5.1"
-date-released: "2026-09-23"
-doi: 10.5281/zenodo.22928357
-identifiers:
-  - type: doi
-    value: 10.5281/zenodo.22928356
-    description: "All versions (the DOI resolves to the latest release)"
-  - type: doi
-    value: 10.5281/zenodo.22928357
-    description: "Version 0.5.1"
+version: "0.6.0"
+date-released: "2026-12-17"
 license: MIT
 repository-code: "https://github.com/qijunzhu/raes"
-url: "https://github.com/qijunzhu/raes"
-abstract: "A rule-governed workflow for meta-analyses, systematic reviews and other evidence syntheses that use large language models for screening and coding. Humans write the rules, AI executes them, independent AIs audit the execution, every number is computed by deterministic code or extracted directly from the literature, and the whole run can be reproduced offline."
+url: "https://github.com/qijunzhu/raes/releases/tag/v0.6.0"
+abstract: "RAES is a workflow for conducting evidence syntheses and auditing published reviews. Researchers set the scope and rules. Independent readers check screening and coding decisions against the evidence. Saved inputs, responses, decisions and programs support offline reproduction."
 references:
   - type: unpublished
     title: "Whose Welfare Does AI Maximize? Decision Perspectives in Economic Games: Evidence from a Meta-Analysis and LLM Experiments"

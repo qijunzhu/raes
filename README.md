@@ -4,7 +4,7 @@
 
 [![Checks](https://github.com/qijunzhu/raes/actions/workflows/check.yml/badge.svg)](https://github.com/qijunzhu/raes/actions/workflows/check.yml) [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22928356.svg)](https://doi.org/10.5281/zenodo.22928356)
 
-**Status:** version 0.5.1. I have used the method from start to finish in my own meta-analysis. The skill has been tried three times, once through every stage on a topic from another field. The repository is still changing; the [changelog](CHANGELOG.md) says what changed.
+**Version 0.6.0** adds [Audit Mode](skills/raes/references/audit-mode.md) for checking an existing review. I have used the full workflow in my own meta-analysis. The [changelog](CHANGELOG.md) describes what changed.
 
 ## What this is
 
@@ -42,6 +42,12 @@ You need Python 3.10 or newer and nothing else. No package has to be installed, 
 The assistant fetches the repository and puts `skills/raes` into its skills folder. Restart the host, then type `/raes` (Claude Code) or `$raes` (Codex) with a sentence about where you are:
 
 > /raes I have a research question about structured versus plain feedback and no files yet. Start at S0.
+
+To audit an existing review, give the paper or its location. You can also limit the [audit](skills/raes/references/audit-mode.md) to any part of it.
+
+> $raes What can I audit with this review and its supplements?
+
+> $raes Check only the sample sizes in Table 2 against the primary reports.
 
 The skill asks, drafts, checks and records. It does not decide for you, and it never sends a request to a model provider. To install by hand: clone the repository and run `python tools/install_skill.py --destination ~/.claude/skills`; for Codex use `~/.agents/skills`. After the repository has changed, run the same command with `--replace`. Other hosts are listed in [skills/](skills/README.md).
 
@@ -137,20 +143,16 @@ The first half of the pipeline follows PRISMA 2020 (Page et al., 2021). The two 
 
 ## Principles
 
-These are the rules I ended up following. Each one came from a problem I actually ran into.
+[Section 4 of the protocol](PROTOCOL.md#4-principles) sets out six principles. I use them to decide which parts of the workflow need to stay the same across projects.
 
-1. **Codebook first.** I write every substantive judgment into a versioned codebook before any formal run. Prompts are generated from the codebook, not the other way round.
-2. **The AI executes rules; it does not set scope.** The model may not rewrite, relax or replace criteria. Missing evidence becomes `null` plus an unresolved item, never an invented value.
-3. **The unit of judgment is the condition, not the paper.** What counts as a condition is defined by the project's codebook; in mine it is the combination of an arm, a role and an outcome. Eligibility and coding are decided for each condition, so a paper can be included while most of its conditions are not.
-4. **Deterministic wherever possible.** Screening rules are code when feasible. Effect sizes, standard errors and intervals are computed by deterministic code; the model only selects the computation path.
-5. **Independent audit.** Auditors come from different vendors. A screening auditor never sees the earlier decision. A coding auditor sees the coded values it has to check, but not the reasoning behind them. A further auditor is called only on disagreement or challenge. Human adjudication is limited and requires page-linked evidence.
-6. **A technical failure is not a decision.** Refusals, malformed output and timeouts are retried under an unchanged request identity and never become an exclusion or a pass.
-7. **Sampling and stopping rules are fixed in advance.** Strata, seeds and clean-round stopping conditions are written before validation starts.
-8. **Everything that enters a formal run is frozen and hashed.** A change that could affect decisions means a new version. Affected items are validated again, and unaffected results are kept only after an exact check.
-9. **Releases are immutable; pointers move.** Dated releases stay as they are, a `CURRENT` pointer names the active one, and history is never silently rewritten.
-10. **Offline reproducibility.** One command rebuilds all results from the saved responses, without calling any API.
-11. **Cached attributes keep entities consistent across studies.** The same entity receives the same coded attributes wherever it appears, and the cache is versioned like a rule file.
-12. **Say what each validation shows and what it does not.**
+1. **Researcher control.** Researchers choose the methods and remain accountable for the results.
+2. **Rule-based execution.** Apply written rules consistently and record revisions.
+3. **Transparency.** Explain choices, assumptions, exceptions and limits.
+4. **Independent verification.** Specify what reviewers check, what they see and how disagreements are resolved.
+5. **Traceability.** Link decisions and corrections to their rules and source evidence.
+6. **Reproducibility.** Rebuild the released results from saved inputs, responses, decisions and code.
+
+Researchers choose the procedures that meet these principles in their field.
 
 ## What is not included
 
@@ -163,19 +165,18 @@ I used AI coding and writing assistants while preparing the code and documentati
 
 ## How to cite
 
-If you use RAES, its templates or its skill, please cite this repository. If you build on the method, please also cite the working paper it comes from. GitHub's "Cite this repository" button gives the same reference in other formats; it reads [CITATION.cff](CITATION.cff). Zenodo archives every release: the DOI in the badge above always resolves to the latest version, and the DOI in the reference below is the one for 0.5.1.
+If you use RAES, its templates or its skill, please cite the version you used. If you build on the method, please also cite the working paper it comes from. GitHub reads the reference from [CITATION.cff](CITATION.cff). The Zenodo badge links to the archive across versions.
 
-> Zhu, Q. (2026). *RAES: Reproducible AI-assisted Evidence Synthesis* (Version 0.5.1) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.22928357
+> Zhu, Q. (2026). *RAES: Reproducible AI-assisted Evidence Synthesis* (Version 0.6.0) [Computer software]. GitHub. https://github.com/qijunzhu/raes/releases/tag/v0.6.0
 
 ```bibtex
 @software{zhu_raes_2026,
   author  = {Zhu, Qijun},
   title   = {{RAES}: Reproducible {AI}-assisted Evidence Synthesis},
   year    = {2026},
-  version = {0.5.1},
-  publisher = {Zenodo},
-  doi     = {10.5281/zenodo.22928357},
-  url     = {https://github.com/qijunzhu/raes}
+  version = {0.6.0},
+  publisher = {GitHub},
+  url     = {https://github.com/qijunzhu/raes/releases/tag/v0.6.0}
 }
 ```
 

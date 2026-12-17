@@ -5,6 +5,7 @@ import contextlib
 import csv
 import importlib.util
 import io
+import itertools
 import json
 import tempfile
 import unittest
@@ -88,6 +89,40 @@ def run_main(module, argv: list[str]) -> tuple[int, str]:
 
 
 class DedupeTests(unittest.TestCase):
+    def test_title_matching_preserves_non_latin_evidence(self):
+        module = load_module()
+        for left, right in [("北京", "广州"), ("β", "γ"), ("が", "か")]:
+            with self.subTest(left=left, right=right):
+                records = module.parse_ris(ris(T_WALK + " " + left, 2020)
+                                           + ris(T_WALK + " " + right, 2020), "source")
+                other = module.parse_ris(ris(T_WALK + " " + right, 2020), "source")
+                self.assertEqual(records[1]["record_id"], other[0]["record_id"])
+                self.assertEqual(len(module.run(records, project_rules(), [])["records"]), 2)
+        self.assertEqual(module.norm_text("École"), module.norm_text("ecole"))
+        self.assertNotEqual(module.norm_text("张"), module.norm_text("陈"))
+        same = module.parse_ris(ris(T_WALK + " 北京", 2020) * 2, "source")
+        self.assertEqual(len(module.run(same, project_rules(), [])["records"]), 1)
+
+    def test_ambiguous_identifiers_do_not_assign_the_third_record_by_order(self):
+        module = load_module()
+        for doi1, doi2, doi3, pm1, pm2 in [
+            ("10.1/a", "10.1/b", "", "", ""), ("10.1/q", "10.1/q", "10.1/q", "111", "222")
+        ]:
+            items = [wos("1", T_WALK, 2012, "Article", doi1, pm1),
+                     wos("2", T_WALK, 2012, "Article", doi2, pm2),
+                     wos("3", T_WALK, 2012, "Article", doi3)]
+            decisions = [{"record_id_a": "WOS1", "record_id_b": "WOS2", "decision": "not_duplicate"}]
+            for order in itertools.permutations(items):
+                records = module.parse_wos("".join(order))
+                result = module.run(records, project_rules(), decisions)
+                self.assertEqual(result["counts"]["groups"], 3)
+                self.assertEqual(result["counts"]["review_pairs_pending"], 2)
+                self.assertTrue(all(r["rule"] == "R2" for r in result["review"]))
+                resolved = module.run(records, project_rules(), decisions + [
+                    {"record_id_a": "WOS2", "record_id_b": "WOS3", "decision": "duplicate"}])
+                self.assertEqual(resolved["counts"]["groups"], 2)
+                self.assertEqual(resolved["counts"]["review_pairs_pending"], 0)
+
     def test_rules_of_the_trial_data(self):
         module = load_module()
         records = module.parse_pubmed(PUBMED) + module.parse_wos(WOS)
@@ -107,6 +142,45 @@ class DedupeTests(unittest.TestCase):
         decisions = [{"record_id_a": pair["record_id_a"], "record_id_b": pair["record_id_b"], "decision": "duplicate", "note": ""}]
         second = module.run([dict(r) for r in records], project_rules(), decisions)["counts"]
         self.assertEqual((second["duplicates_by_rule"]["D"], second["records_passed_to_screening"], second["review_pairs_pending"]), (1, 7, 2))
+
+    def test_strong_ids_still_need_review_for_conflicts(self):
+        module = load_module()
+        cases = [
+            (module.parse_pubmed(pm("51", T_WALK, 2020, ["Article"], "10.1/a")) +
+             module.parse_wos(wos("52", T_TAI, 2020, "Article", "10.1/b", "51")), "R2"),
+            (module.parse_ris(ris(T_TAI, 2012, "10.1/c") +
+                              ris(T_TAI, 2012, "10.1/c").replace("TY  - JOUR", "TY  - UNPB"), "source"), "R4"),
+            (module.parse_ris(ris(T_TAI, 2012, "10.1/c").replace("ER  -", "M3  - Preprint\nER  -") +
+                              ris(T_TAI, 2012, "10.1/c").replace("TY  - JOUR", "TY  - UNPB"), "source"), "R4"),
+            (module.parse_wos(wos("1", "Short title", 2024, "Article", author="Sun") +
+                              wos("2", "Short title", 2024, "Article", author="Kim")), "R2"),
+        ]
+        for records, rule in cases:
+            for order in itertools.permutations(records):
+                result = module.run(list(order), project_rules(), [])
+                self.assertEqual(result["counts"]["groups"], 2)
+                self.assertEqual([r["rule"] for r in result["review"]], [rule])
+
+    def test_malformed_second_record_cannot_disappear(self):
+        module = load_module()
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            cases = [
+                (wos("1", T_TAI, 2018, "Article") + wos("2", T_QI, 2018, "Article").replace("UT WOS:2\n", ""), "UT"),
+                (wos("1", T_TAI, 2018, "Article") + wos("2", T_QI, 2018, "Article").replace("\nER\n",""), "ER"),
+                (pm("1", T_WALK, 2020, ["Article"]) + "\nTI  - Orphan title\n", "PMID"),
+                (ris(T_TAI, 2020) + "TI  - Orphan title\nER  - \n", "TY"),
+            ]
+            for data, problem in cases:
+                src = folder / "export.txt"
+                src.write_text(data, encoding="utf-8")
+                out = folder / "out"
+                rc, err = run_main(module, ["--inputs", str(src), "--rules", str(RULES), "--output", str(out)])
+                self.assertEqual(rc, 2)
+                self.assertIn("export.txt", err)
+                self.assertIn("block 2", err)
+                self.assertIn(problem, err)
+                self.assertFalse((out / "summary.json").exists())
 
     def test_empty_lists_remove_nothing_and_old_accessions_stay_distinct(self):
         module = load_module()

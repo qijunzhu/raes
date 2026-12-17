@@ -5,7 +5,7 @@ Goal: fixed search terms; a dated snapshot for every search; one table of dedupl
 ## Ask
 
 - Which databases. The search terms, fixed before the first search: the same terms in every database, adapted only to each database's syntax, and the same terms in every later update, where only the date range changes.
-- Which papers the researcher already knows should be found. Five known papers are too few to test a search: take the full list of included studies of one or two earlier reviews and check that the terms find them, before the formal search. Gaps found this way are general (for example an age given only as a number, or an allocation described without the word "random").
+- Choose known relevant papers to test coverage where available. An earlier independent review is one possible source. Record how the test set was chosen and any gaps. With no prior review, use available examples and record the limits. In Audit Mode keep the target review’s decisions separate until comparison.
 - The date range of this search, and how each source exports its results. A source without an export function needs a small script; record it.
 - How duplicates are removed: in a reference manager, or with the skill's script (below).
 - Whether records are removed by document type before screening (for example reviews, protocols, surveys). If so, by which rule; every such removal is logged and reported under "records removed before screening" in the PRISMA flow diagram. The screening program does not repeat these removals.

@@ -12,12 +12,12 @@ Criteria (exact file text):
 {{ELIGIBILITY_JSON}}
 
 Audit rules:
-{{AUDIT_CODEBOOK_JSON}}
+{{FULL_TEXT_READER_RULES_JSON}}
 
 Return one JSON object with: record_id; criterion_results, one entry per criterion
 with supported (true or false) and page-level evidence; decision (INCLUDE when every
 criterion is supported, otherwise EXCLUDE); reason_code, the code of the first
-criterion that is not supported; unresolved_items. A criterion that the paper does
+criterion that is not supported (POTENTIALLY_ELIGIBLE for INCLUDE); unresolved_items. A criterion that the paper does
 not establish is not supported: the paper has to show that the criterion is met.
 Under unresolved_items, say what you looked for and did not find; it explains the
 decision and does not change it. If the supplied file is incomplete or unreadable,

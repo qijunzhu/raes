@@ -44,9 +44,11 @@ The rows follow the order of the pipeline. The plan memo is written once for eve
 
 The screening program is a skeleton in the spirit of Robleto and Shehadeh (2025): edit the term lists at the top so that each entry mirrors one criterion of `eligibility.json`, try it on the papers you already know should be included, then freeze it with a version. `python templates/screening/screen_rules_template.py --help` shows the two phases. A frozen list of records that the title-and-abstract audit confirmed enters the full-text phase with `--after-ta-audit`, and the full-text phase checks that the title-and-abstract run covered exactly the records file it is given.
 
+In [Audit Mode](../skills/raes/references/audit-mode.md), keep the reviewed authors’ decisions separate from pilot cases.
+
 The variable skeleton uses arm-level effect inputs (mean, SD, N, events, total) as an illustration. Remove what does not apply and say why. Do not add outcomes because the template shows them. `columns` lists every variable in order; the executor list leaves out every field owned by code. `Row_UID`, `g`, `SE_g` and the confidence limits always belong to code.
 
-`worked_cases` are three written examples: a positive case, a missing-data case and a boundary case. The checker requires them but does not judge their content. That is what the pilot is for.
+Choose `worked_cases` for the study design, for example a positive, missing-data and boundary case. Keep their answers independent of the records under review. The `--ready` list checks require nonempty arrays. Production prompt rendering also checks `id` and `description` on each case, the outcome fields and the source priority entries. Review their substance in the pilot. Use stable text keys when using the supplied row registry.
 
 ## Keep the criteria identical everywhere
 
@@ -60,7 +62,9 @@ Put the digest into the `eligibility.sha256` field of the codebook. Screening, c
 
 ## Render a prompt
 
-The renderer reads the codebook and the eligibility file verbatim and derives the executor column list from the codebook; it inserts these into the template's placeholders, and the context file cannot override them. Freeze the rendered prompt with its hash before the run: a later edit of the rendered file is then detected, which the renderer itself cannot prevent. A context file supplies only the fields a template asks for, such as `PAPER_ID` and `SOURCES_JSON`; for the system prompt it is `{}`.
+For S8 the renderer reads the codebook and the eligibility file verbatim and derives the executor column list from the codebook; it inserts these into the template's placeholders, and the context file cannot override them. Freeze the rendered prompt with its hash before the run: a later edit of the rendered file is then detected, which the renderer itself cannot prevent. A context file supplies only the fields a template asks for, such as `PAPER_ID` and `SOURCES_JSON`; for the system prompt it is `{}`.
+
+For S5, use `--eligibility` and supply the screening audit codebook as `AUDIT_CODEBOOK_JSON` in the local context. The [screening guide](../skills/raes/references/s5-screening-audit.md) lists the reader fields. For S9, both readers receive the same [production rules without worked answers](../skills/raes/references/s9-coding-audit.md). Verify the rendered request before use.
 
 ```sh
 python tools/render_prompt.py --codebook ../my-evidence-project/codebook/codebook.json --template templates/prompts/coding_system.md --context ../my-evidence-project/context.json --output ../my-evidence-project/coding_system_rendered.md

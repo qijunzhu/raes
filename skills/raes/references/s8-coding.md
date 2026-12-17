@@ -4,10 +4,10 @@ Goal: a versioned codebook, a column list and two prompts, so that a model can c
 
 ## Ask, in rounds
 
-1. What one coded row is (for example one condition, role and outcome), and which identity fields name a row. Identity never includes a mutable number.
+1. What one coded row represents and which stable fields identify it. Link it to the report, study, sample and comparison as applicable. Define who can resolve an eligibility concern and what evidence is required if a report yields no rows.
 2. For each variable: type; whether null is allowed; who fills it (executor or code); the rule that can be checked; the permitted evidence and its location; what to do when the value is missing; an example; a counterexample.
 3. The outcome map (source measure, canonical outcome, direction, scale rule); the pairing rule; the aggregation rule; the direction rule; the source precedence; the policy for unresolved items.
-4. Three worked cases: a positive case, a missing-data case, a boundary case.
+4. Choose examples that illustrate a positive case, missing data and a boundary case. Keep them separate from the targets. Write every binding rule in the rule fields so that readers can apply it without seeing a worked answer.
 5. If the same entity appears in many studies (a model, a drug, a school system): the cache rule that keeps its attributes identical across studies.
 
 ## Write
@@ -19,12 +19,13 @@ Goal: a versioned codebook, a column list and two prompts, so that a model can c
 
 ## What the executor returns
 
-One JSON object per paper: the coded rows, each with exactly the template's columns; which rows have enough information for an effect size; notes justifying every judgment-based moderator; the skipped conditions with the criterion that failed; warnings and unresolved items; a self-check against the codebook. Rows are created even when statistics are missing: numeric fields are null and the gap is an unresolved item. The executor never computes an effect size.
+One JSON object per paper with the template rows, availability of effect inputs, moderator justifications, skipped conditions and their rule IDs, warnings, unresolved items and a self-check. Carry forward the report decision and check all components in scope. Keep an eligible observation even when it lacks numbers. Record missing fields as null with the reason. The executor never computes effects or changes the inclusion list.
 
 ## Check before moving on
 
 - `python scripts/check_codebook.py codebook/codebook.json` while drafting; `--ready` only after the researcher has approved the rules and the eligibility hash is recorded.
-- Pilot three to five papers. Read unresolved items, warnings and skipped conditions before the rows. Clarify rules generally, raise the version, note which papers must be rerun.
+- Let the researcher select a pilot that covers the relevant designs and evidence gaps. Review warnings, skipped conditions and unresolved items before the rows. If a rule changes, version it and record the affected work.
+- Reconcile the incoming report list to the output. Empty tables and all-skipped reports require a documented disposition under the project's policy. If no comparison qualifies, identify the components examined, rule, evidence and authorized decision. Keep unresolved or incomplete work pending. Never invent a row to satisfy a count.
 - The runner never overwrites output, saves every raw response and reports token usage; a cut-off table means changing how the output is delivered, never filling rows by hand.
 
 ## Watch for
@@ -32,4 +33,4 @@ One JSON object per paper: the coded rows, each with exactly the template's colu
 - A standard error coded as a standard deviation.
 - Repeated rounds treated as independent observations.
 - Comparators imported from outside the written hierarchy.
-- Running the coder again to fix a content error. Under unchanged rules a rerun is for technical failures only: the errors of one model are not independent, a rerun can add new errors elsewhere in the paper, and keeping the run that looks right selects by outcome. A content error goes to the coding audit (S9); if it shows an unclear rule, clarify the codebook, raise the version and code the affected papers again.
+- For a mismatch, compare the source and codebook with the saved response, parsed fields and table. A parser, export or validation bug calls for a software fix and offline replay of the same response. Preserve the initial failure. A substantive misreading goes to independent review. A rule gap calls for a general clarification, a new version and a check of all affected cases under the correction plan. Only technical failure permits trying the same coding request again.

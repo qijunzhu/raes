@@ -11,14 +11,14 @@
     "frame": "{{FRAME_ID}}",
     "units": "{{ROW_UIDS}}",
     "allowed_domains": "{{e.g. effect-size inputs; pairing and computation path; moderators}}",
-    "prohibited_actions": "{{e.g. add rows; delete rows; change identity; reopen eligibility; compute downstream effects}}"
+    "prohibited_actions": "{{e.g. edit or publish rows directly, assign replacement IDs, reopen eligibility or compute downstream effects}}"
   },
   "modes": {
     "coding_audit": {
       "inputs": [
         "original frozen rows, effect-size fields blank",
         "sources",
-        "production codebook",
+        "production rules without worked cases or variable examples",
         "this audit codebook"
       ],
       "hidden": [
@@ -40,9 +40,9 @@
     "coding_adjudication": {
       "inputs": [
         "the same original rows and sources",
-        "the same production codebook",
+        "the same production rules without worked cases or variable examples",
         "this same audit codebook",
-        "the challenged rows and fields, with their current values"
+        "neutral issue ID, original targets and current values where present, or the source scope for a possible omission"
       ],
       "hidden": [
         "the auditor's proposed value",
@@ -52,24 +52,27 @@
         "downstream effects"
       ],
       "outcomes": {
-        "CURRENT_CODING_SUPPORTED": "the challenge is rejected and the coding stays; no corrected value; no human needed",
-        "CORRECTION_SUPPORTED": "confirmed only when the corrected values equal the auditor's hidden proposal exactly; any difference goes to restricted human adjudication",
-        "SOURCE_OR_RULE_AMBIGUOUS": "no corrected value; goes to restricted human adjudication"
+        "CURRENT_CODING_SUPPORTED": "the current values or coverage are supported by the cited evidence",
+        "CORRECTION_SUPPORTED": "specify the supported values or exact row operation with evidence for the designated decision maker",
+        "SOURCE_OR_RULE_AMBIGUOUS": "explain the unresolved evidence or rule without guessing a replacement"
       },
       "response": [
         "outcome",
+        "issue_id",
+        "target_scope",
         "Row_UID",
         "field",
         "corrected_value",
+        "proposed_operation",
         "rule_id",
         "evidence",
         "unresolved_items"
       ]
     }
   },
-  "pass_rule": "{{What complete checked coverage and absence of unresolved evidence are required?}}",
-  "challenge_rule": "{{e.g. an exact row and field, a source-supported alternative value, a rule ID and a resolvable locator are required}}",
-  "conflict_rule": "{{Source precedence, or bounded human adjudication; never invent a value}}",
+  "pass_rule": "{{Require coverage of each authorized target and a recorded disposition for each material issue. Do not pass disputed results while unresolved.}}",
+  "challenge_rule": "{{Identify the issue, target, rule and source. Give a replacement only when supported. Include material uncertainties, omissions, extra rows, grouping errors and program flags.}}",
+  "conflict_rule": "{{Specify independent review and authority to settle unmatched, one-sided and ambiguous findings}}",
   "error_taxonomy": [
     "technical_invalid",
     "substantive_disagreement",

@@ -4,13 +4,16 @@
 
 One skill, [raes](raes/SKILL.md), covers the whole workflow. Installed in a host that supports Agent Skills, it walks a researcher through the stages of the protocol: it asks for the decisions a stage needs, writes the files from the templates, runs the local checks, and prepares every step that calls an AI in the order plan, codebook, prompts, operate. It does not call model APIs and does not run live screening or coding.
 
+[Audit Mode](raes/references/audit-mode.md) checks an existing synthesis. Supply the review and available materials to see which questions can be answered, where coverage is partial and what is missing. Combine any checks or ask directly for one, such as verifying the coding or reproducing Table 2. The project's own independent reviews still use S5 and S9.
+
 The folder follows the [Agent Skills specification](https://agentskills.io/specification):
 
 | Path | What it is |
 |---|---|
 | `raes/SKILL.md` | The instructions: how to start, the rules that hold at every stage, the stage index, the checks |
-| `raes/references/` | One file per stage: what to ask, what to write, what to check before moving on |
+| `raes/references/` | Audit Mode and the individual stage guides |
 | `raes/assets/` | A copy of the repository's `templates/` folder, so the skill works on its own after installation |
+| `raes/scripts/audit.py` | Optional local checks for scope from an inventory and comparison by ID after a result is frozen |
 | `raes/scripts/new_project.py` | Creates a draft project folder from the templates |
 | `raes/scripts/check_templates.py` | After an update of the skill: shows which templates of an existing project are outdated, and replaces only the copies that are still unfilled |
 | `raes/assets/search/dedupe_records.py` | Copied into every new project. Stage S2 without a reference manager: removes duplicates from exports in PubMed, Web of Science or RIS format and writes the records table, a ledger, the uncertain pairs and the counts |

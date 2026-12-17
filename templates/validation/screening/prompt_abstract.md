@@ -11,7 +11,7 @@ Criteria (exact file text):
 {{ELIGIBILITY_JSON}}
 
 Audit rules:
-{{AUDIT_CODEBOOK_JSON}}
+{{ABSTRACT_READER_RULES_JSON}}
 
 Decide RETAIN_FOR_FULL_TEXT or EXCLUDE. Choose EXCLUDE only when the title or the
 abstract clearly establishes that a criterion fails; when information is missing,

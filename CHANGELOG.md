@@ -1,8 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 (2026-12-17)
 
-- Chinese term for evidence synthesis is 证据合成, the usual rendering in the Chinese evidence-based-medicine literature, instead of 证据整合; the README lists literature reviews among the uses, in both languages.
+- Added Audit Mode to the existing skill. A researcher can assess the available materials or select particular checks on a published review. The scope and comparison helpers run locally.
+- Aligned the skill and protocol around six principles. Clarified pilot choices, missing reports, overlapping study units, coding authority and independent review of correction requests.
+- The deduplication template preserves non-Latin text, flags competing identifiers and version types for review and stops on malformed export blocks. When updating an existing project, keep the previous rules and check the mapping of RIS identifiers before using the new table.
+- Screening can compare two versions by record. The full-text stage checks the decision table against the evidence, checks output hashes when available and stops on an empty extraction.
+- Screening readers get only the rules needed for their task. Coding reviewers receive the same production rules without worked answers. Rebuild and check reader prompts before using revised templates.
+- The pipeline rechecks outputs after all stages and distinguishes a successful command from a verified result. The teaching example retains its frozen inputs. Its README explains the limits of the simulated answers.
+
+- Updated the English and Chinese guides. The Chinese documentation uses 证据合成 for evidence synthesis.
+- Updated the software version in the synthetic example's file inventory. The source records, saved responses, expected results and numerical methods are unchanged.
 
 ## 0.5.1 (2026-09-23)
 

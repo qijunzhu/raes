@@ -1,6 +1,6 @@
 {
   "schema_version": "raes-screening-audit/1",
-  "purpose": "Rules for the auditors of the screening stages (stage S5 in the protocol). Fill every {{...}}; the examples show one way, not the required one.",
+  "purpose": "Private S5 audit design. Keep the full file with the coordinator. Render only the relevant reader rules, reason codes and evidence contract. Fill each {{...}} for this project.",
   "version": "0.1.0-draft",
   "screening_rules_version": "{{RULES_VERSION}}",
   "canonical_eligibility": {
@@ -17,7 +17,7 @@
       "hidden": ["the program's decision and reason", "the program's criterion results", "stratum, rank and batch", "other reviewers' answers", "downstream results"],
       "response": ["record_id", "criterion_results: one entry per criterion with supported (true/false) and page-level evidence", "decision", "reason_code: the first criterion that is not supported", "unresolved_items: what was looked for and not found; it explains the decision and does not change it"],
       "decision_values": ["INCLUDE", "EXCLUDE"],
-      "not_established_rule": "A criterion that the paper does not establish is not supported. The paper has to show that the criterion is met; a paper that is silent on it is excluded under that criterion's reason code. There is no third answer, and an answer without a decision is a technical failure.",
+      "not_established_rule": "For a complete, readable report, assess each criterion from the evidence. A criterion that the report does not establish fails under that criterion's reason code. If the supplied file is incomplete or unreadable, return record_id and file_problem without a decision.",
       "human_adjudication": "{{WHEN_AND_WITH_WHAT_EVIDENCE, e.g. only when the reviewer majority says INCLUDE; confirmed only with a page citation}}"
     },
     "abstract": {
