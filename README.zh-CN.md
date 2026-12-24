@@ -16,7 +16,7 @@ RAES 是我为自己的元分析搭建的工作流。当时文献增长的速度
 
 这套方法适用于元分析、系统综述、文献综述和类似的证据合成工作。它并非只是一个用于摘要排序、提取字段的自动筛选工具；RAES 关注的是整个证据合成过程应当如何运行，使其他人能够核查。
 
-所有领域知识都存放在带版本号的 codebook 中，因此工作流本身并不依赖具体的研究领域。我在一个社会科学项目中开发并完整使用了这套方法，那就是我的工作论文 *Whose Welfare Does AI Maximize? Decision Perspectives in Economic Games: Evidence from a Meta-Analysis and LLM Experiments* 中的元分析。这项元分析研究大语言模型在经典经济博弈中的行为，共纳入 72 项研究，其中 54 项贡献了 757 个效应量。
+所有领域知识都存放在带版本号的 codebook 中，因此工作流本身并不依赖具体的研究领域。我在一个社会科学项目中开发并完整使用了这套方法，那就是我的工作论文 *Whose Welfare Does AI Maximize? Decision Perspectives in Economic Games: Evidence from a Meta-Analysis and LLM Experiments* 中的元分析。这项元分析研究大语言模型在经典经济博弈中的行为。检索截至 2026 年 12 月 17 日，共纳入 84 项研究，其中 63 项贡献了 870 个效应量。
 
 ## 你能得到什么
 

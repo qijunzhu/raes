@@ -14,7 +14,7 @@ RAES is the workflow I built for my own meta-analysis, where I used large langua
 
 It is meant for meta-analyses, systematic reviews, literature reviews and similar evidence syntheses. It is not another auto-screening tool. Tools that rank abstracts or extract fields automate one task. RAES is about how the whole synthesis is run, so that someone else can check it.
 
-All domain knowledge sits in a versioned codebook, so the workflow itself does not depend on the field. I developed it and used it end to end in a social-science project, the meta-analysis in my working paper *Whose Welfare Does AI Maximize? Decision Perspectives in Economic Games: Evidence from a Meta-Analysis and LLM Experiments*. That meta-analysis includes 72 studies of how LLMs behave in classic economic games; 54 of them contribute the 757 effect sizes.
+All domain knowledge sits in a versioned codebook, so the workflow itself does not depend on the field. I developed it and used it end to end in a social-science project, the meta-analysis in my working paper *Whose Welfare Does AI Maximize? Decision Perspectives in Economic Games: Evidence from a Meta-Analysis and LLM Experiments*. I searched the literature through December 17, 2026, and included 84 studies of how LLMs behave in classic economic games. Of these, 63 contributed 870 effect sizes.
 
 ## What you get
 
