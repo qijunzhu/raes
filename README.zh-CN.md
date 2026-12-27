@@ -6,7 +6,7 @@
 
 本文件是英文版 `README.md` 的翻译。两者不一致时以英文为准。
 
-**0.6.0 版**新增了[审计模式](skills/raes/references/audit-mode.md)，可以核查已有综述。我已在自己的元分析中使用过整套流程。具体改动见[更新日志](CHANGELOG.md)。
+**0.6.1 版**为[审计模式](skills/raes/references/audit-mode.md)的三项任务分别标注了 A1、A2 和 A3。我也更新了自己元分析中的研究数量，详见[更新日志](CHANGELOG.md)。
 
 ## 这是什么
 
@@ -45,7 +45,7 @@ RAES 是我为自己的元分析搭建的工作流。当时文献增长的速度
 
 > /raes 我有一个关于结构化反馈和普通反馈的研究问题，还没有任何文件。从 S0 开始。
 
-如果要审计已有综述，可以提供论文或文件位置。也可以直接指定[审计范围](skills/raes/references/audit-mode.md)。
+如果要审计已有综述，可以提供论文或文件位置。你可以核查整篇综述，也可以只复算一个结果。在[审计模式](skills/raes/references/audit-mode.md)下，先确定范围并收集材料（A1），再明确原综述的规则和方法（A2）。按这些规则和方法重做相关步骤后，对照结果并查明差异的原因（A3）。
 
 > $raes 帮我看看这篇综述及其附件能审计哪些环节。
 
@@ -169,17 +169,16 @@ flowchart TD
 
 如果你使用了 RAES、模板或 Skill，请引用实际使用的版本。如果你的研究建立在这套方法之上，也请引用它所源自的工作论文。GitHub 从 [CITATION.cff](CITATION.cff) 读取引用信息。上方 Zenodo 徽章链接到各版本共用的归档入口。
 
-> Zhu, Q. (2026). *RAES: Reproducible AI-assisted Evidence Synthesis* (Version 0.6.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.25335862
+> Zhu, Q. (2026). *RAES: Reproducible AI-assisted Evidence Synthesis* (Version 0.6.1) [Computer software]. GitHub. https://github.com/qijunzhu/raes/releases/tag/v0.6.1
 
 ```bibtex
 @software{zhu_raes_2026,
   author  = {Zhu, Qijun},
   title   = {{RAES}: Reproducible {AI}-assisted Evidence Synthesis},
   year    = {2026},
-  version = {0.6.0},
-  publisher = {Zenodo},
-  doi     = {10.5281/zenodo.25335862},
-  url     = {https://github.com/qijunzhu/raes/releases/tag/v0.6.0}
+  version = {0.6.1},
+  publisher = {GitHub},
+  url     = {https://github.com/qijunzhu/raes/releases/tag/v0.6.1}
 }
 ```
 

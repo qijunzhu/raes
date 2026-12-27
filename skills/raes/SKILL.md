@@ -3,7 +3,7 @@ name: raes
 description: Guide an evidence synthesis (meta-analysis, systematic review or coded literature database) or use Audit Mode to check an existing review against its public methods, studies, data and results. Use for RAES, eligibility rules, screening, codebooks, internal screening or coding audits, and requests to audit, replicate or check any part of a published review. Prepare plans, prompts and local checks. No model API calls or live screening or coding.
 license: CC-BY-4.0 for instructions (LICENSE-docs.md); MIT for scripts (LICENSE-code.txt)
 metadata:
-  raes-version: "0.6.0"
+  raes-version: "0.6.1"
   compatibility: Claude Code or another host that supports Agent Skills. Local checks need Python 3.10+ and file access. No network or API key.
 ---
 
@@ -22,7 +22,7 @@ These principles apply across projects. The researcher chooses procedures that m
 
 ## Choose the task
 
-- For an audit of an existing synthesis, including a request to check only certain results, open [Audit Mode](references/audit-mode.md) **before** opening any results or starting a project. Inventory relevant materials first. Honor a stated scope. Otherwise show what can be checked and let the researcher choose. Follow that guide in place of Start and use only the relevant stages below.
+- For an audit of an existing synthesis, including a request to check only certain results, open [Audit Mode](references/audit-mode.md) **before** opening any results or starting a project. Use that guide in place of Start. Define the audit scope and collect materials (A1). Honor a stated scope or show what can be checked and let the researcher choose. Identify the review’s rules and methods (A2). Repeat and verify only the relevant steps, then compare results and investigate discrepancies (A3).
 - For a new or ongoing synthesis, continue with Start. A request to review the project's own screening or coding goes to S5 or S9 as usual. Infer the target from context. If “audit” could mean either, ask whose work is being checked.
 
 ## Start

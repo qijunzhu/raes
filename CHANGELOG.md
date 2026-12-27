@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.1 (2026-12-27)
+
+- [Audit Mode](skills/raes/references/audit-mode.md) now labels three tasks. Define the scope and collect materials (A1), identify the review’s rules and methods (A2), then repeat the relevant steps before comparing results and investigating discrepancies (A3).
+- The English and Chinese guides now report the search through December 17, 2026. The 104 included records represented 84 studies. Of these, 63 contributed 870 effect sizes.
+- The computational methods and example data are unchanged. The synthetic example’s file inventory reflects the new software version.
+
 ## 0.6.0 (2026-12-17)
 
 - Added Audit Mode to the existing skill. A researcher can assess the available materials or select particular checks on a published review. The scope and comparison helpers run locally.

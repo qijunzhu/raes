@@ -1,6 +1,6 @@
 # RAES Protocol
 
-Protocol 0.4, revised 2026-12-17 for RAES 0.6.0. I track protocol and software versions separately.
+Protocol 0.4, updated 2026-12-27 for RAES 0.6.1. I track protocol and software versions separately.
 
 [English](PROTOCOL.md) | [简体中文](PROTOCOL.zh-CN.md)
 
@@ -57,6 +57,16 @@ The first half follows the PRISMA 2020 flow (Page et al., 2021): identification,
 | S12 Release and reproduction | Code | Immutable releases, pointers, one-command offline rebuild | |
 
 Two things run through the whole figure. The goal and the eligibility rules are fixed first (S0), because every later stage refers to them. And every step that calls an AI is prepared in the same order: plan, codebook, prompts, operate. Section 5 describes that order.
+
+### Auditing an existing review
+
+When I audit an existing review, I use three [Audit Mode](skills/raes/references/audit-mode.md) tasks alongside the steps above.
+
+- **A1. Define the audit scope and collect relevant materials.** Choose what to check and gather the evidence needed for each check.
+- **A2. Identify the review’s rules and methods.** Recover the original question, eligibility criteria, coding rules and analytical methods relevant to the audit. This covers S0 for the audit.
+- **A3. Compare results and investigate discrepancies.** After repeating and verifying the selected steps, compare the findings with the original results. Trace each difference to the relevant rules and source evidence.
+
+Use S12 to preserve the inputs and check that the audit results can be reproduced.
 
 ## 2. Scope and roles
 

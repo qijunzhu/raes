@@ -4,7 +4,7 @@
 
 One skill, [raes](raes/SKILL.md), covers the whole workflow. Installed in a host that supports Agent Skills, it walks a researcher through the stages of the protocol: it asks for the decisions a stage needs, writes the files from the templates, runs the local checks, and prepares every step that calls an AI in the order plan, codebook, prompts, operate. It does not call model APIs and does not run live screening or coding.
 
-[Audit Mode](raes/references/audit-mode.md) checks an existing synthesis. Supply the review and available materials to see which questions can be answered, where coverage is partial and what is missing. Combine any checks or ask directly for one, such as verifying the coding or reproducing Table 2. The project's own independent reviews still use S5 and S9.
+[Audit Mode](raes/references/audit-mode.md) checks an existing synthesis. Supply the review and available materials to see which questions can be answered, where coverage is partial and what is missing. Combine any checks or ask directly for one, such as verifying the coding or reproducing Table 2. Define the scope and collect materials (A1), identify the review’s rules and methods (A2), then repeat the selected steps. After verification, compare results and investigate discrepancies (A3). S5 and S9 check the audit team’s own screening and coding, respectively.
 
 The folder follows the [Agent Skills specification](https://agentskills.io/specification):
 

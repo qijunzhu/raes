@@ -4,7 +4,7 @@
 
 [![Checks](https://github.com/qijunzhu/raes/actions/workflows/check.yml/badge.svg)](https://github.com/qijunzhu/raes/actions/workflows/check.yml) [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22928356.svg)](https://doi.org/10.5281/zenodo.22928356)
 
-**Version 0.6.0** adds [Audit Mode](skills/raes/references/audit-mode.md) for checking an existing review. I have used the full workflow in my own meta-analysis. The [changelog](CHANGELOG.md) describes what changed.
+**Version 0.6.1** uses A1, A2 and A3 to identify the three tasks specific to [Audit Mode](skills/raes/references/audit-mode.md). I also updated the counts for my meta-analysis. See the [changelog](CHANGELOG.md) for details.
 
 ## What this is
 
@@ -43,7 +43,7 @@ The assistant fetches the repository and puts `skills/raes` into its skills fold
 
 > /raes I have a research question about structured versus plain feedback and no files yet. Start at S0.
 
-To audit an existing review, give the paper or its location. You can also limit the [audit](skills/raes/references/audit-mode.md) to any part of it.
+To audit an existing review, give the paper or its location. You can check the entire review or just one result. In [Audit Mode](skills/raes/references/audit-mode.md), you define the scope and collect the materials (A1), then identify the review’s rules and methods (A2). Repeat the relevant steps of the workflow before comparing results and investigating discrepancies (A3).
 
 > $raes What can I audit with this review and its supplements?
 
@@ -167,17 +167,16 @@ I used AI coding and writing assistants while preparing the code and documentati
 
 If you use RAES, its templates or its skill, please cite the version you used. If you build on the method, please also cite the working paper it comes from. GitHub reads the reference from [CITATION.cff](CITATION.cff). The Zenodo badge links to the archive across versions.
 
-> Zhu, Q. (2026). *RAES: Reproducible AI-assisted Evidence Synthesis* (Version 0.6.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.25335862
+> Zhu, Q. (2026). *RAES: Reproducible AI-assisted Evidence Synthesis* (Version 0.6.1) [Computer software]. GitHub. https://github.com/qijunzhu/raes/releases/tag/v0.6.1
 
 ```bibtex
 @software{zhu_raes_2026,
   author  = {Zhu, Qijun},
   title   = {{RAES}: Reproducible {AI}-assisted Evidence Synthesis},
   year    = {2026},
-  version = {0.6.0},
-  publisher = {Zenodo},
-  doi     = {10.5281/zenodo.25335862},
-  url     = {https://github.com/qijunzhu/raes/releases/tag/v0.6.0}
+  version = {0.6.1},
+  publisher = {GitHub},
+  url     = {https://github.com/qijunzhu/raes/releases/tag/v0.6.1}
 }
 ```
 
